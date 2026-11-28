@@ -136,6 +136,49 @@ class ExporterImagesTest(TempDirTestCase):
             self.assertEqual(f.read(), line)
 
 
+class HiddenRevisionsTest(TempDirTestCase):
+    def export(self, revisions):
+        root = make_dokuwiki_root(self.tmp)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            dokuwiki.Exporter(root).write_pages([{"title": "H", "revisions": revisions}])
+        return root, out.getvalue()
+
+    def changes(self, root):
+        with open(os.path.join(root, "data", "meta", "h.changes"), encoding="utf-8") as f:
+            return [line.rstrip("\n").split("\t") for line in f]
+
+    def test_hidden_text_is_skipped(self):
+        # API order: newest first; the middle revision has its text hidden
+        root, out = self.export([
+            {"timestamp": "2020-01-03T10:00:00Z", "user": "Carol", "comment": "third", "size": 5, "*": "Three"},
+            {"timestamp": "2020-01-02T10:00:00Z", "user": "Bob", "comment": "secret", "size": 3, "texthidden": ""},
+            {"timestamp": "2020-01-01T10:00:00Z", "user": "Alice", "comment": "first", "size": 3, "*": "One"},
+        ])
+        lines = self.changes(root)
+        self.assertEqual([(l[2], l[4], l[5]) for l in lines], [("C", "alice", "first"), ("E", "carol", "third")])
+        self.assertIn("Skipping revision 2020-01-02T10:00:00Z", out)
+        with open(os.path.join(root, "data", "pages", "h.txt"), encoding="utf-8") as f:
+            self.assertIn("Three", f.read())
+
+    def test_hidden_user_and_comment(self):
+        root, _ = self.export([
+            {"timestamp": "2020-01-01T10:00:00Z", "userhidden": "", "commenthidden": "", "size": 3, "*": "One"},
+        ])
+        self.assertEqual(self.changes(root)[0][2:6], ["C", "h", "", ""])
+
+    def test_all_revisions_hidden(self):
+        root, out = self.export([{"timestamp": "2020-01-01T10:00:00Z", "user": "A", "texthidden": ""}])
+        self.assertFalse(os.path.exists(os.path.join(root, "data", "pages", "h.txt")))
+        self.assertIn("all revisions are hidden", out)
+
+    def test_identical_revisions_do_not_reset_history(self):
+        # two equal revision dicts must not be treated as 'first' twice (that would truncate the .changes file)
+        rev = {"timestamp": "2020-01-01T10:00:00Z", "user": "A", "comment": "same", "size": 1, "*": "Same"}
+        root, _ = self.export([dict(rev), dict(rev)])
+        self.assertEqual([l[2] for l in self.changes(root)], ["C", "E"])
+
+
 class TemplateReplacementsTest(TempDirTestCase):
     PAGE = {"title": "T", "revisions": [
         {"timestamp": "2020-01-01T10:00:00Z", "user": "Bob", "comment": "", "size": 1, "*": "before {{Old}} after"}]}

@@ -100,12 +100,22 @@ class Exporter(object):
         for d in pagedir, metadir, atticdir:
             ensure_directory_exists(d)
 
-        # Walk through the list of revisions
-        revisions = list(reversed(page["revisions"])) # order as oldest first
+        # Walk through the list of revisions, oldest first.
+        # Revisions whose text was hidden in Mediawiki (revision deletion) have no content and are skipped,
+        # importing them as empty pages would look like the page was blanked.
+        revisions = []
+        for revision in reversed(page["revisions"]):
+            if "*" not in revision or "texthidden" in revision:
+                print("WARNING: Skipping revision %s of page '%s', its text is hidden or missing" % (revision.get("timestamp", "?"), page['title']))
+            else:
+                revisions.append(revision)
+        if not revisions:
+            print("WARNING: Skipping page '%s', all revisions are hidden" % page['title'])
+            return
         prev_size = 0
-        for revision in revisions:
-            is_current = (revision == revisions[-1])
-            is_first = (revision == revisions[0])
+        for index, revision in enumerate(revisions):
+            is_current = (index == len(revisions) - 1)
+            is_first = (index == 0)
             timestamp = get_timestamp(revision)
             content = self.pmw2dw_conv.pre_process(revision["*"], page['title'] + "/" + str(timestamp))
             if content:  # mwlib uparser throws error if no content
@@ -113,7 +123,9 @@ class Exporter(object):
             else:
                 print(f"{page['title']} had no content, skipping!")
             content = self.pmw2dw_conv.post_process(content)
+            # hidden comments or users have no 'comment' / 'user' key
             comment = revision.get("comment", "").replace("\t", " ").split("\n")[0]
+            user = names.clean_user(revision["user"]) if revision.get("user") else ""
             if is_current and self.mark_last_revision:
                 comment += LAST_REVISION_MARK
             # path to the .changes metafile
@@ -135,7 +147,7 @@ class Exporter(object):
             size = len(content.encode("utf-8"))
             with open(changespath, "w" if is_first else "a", encoding="utf-8", newline="") as f:
                 changes_title = full_title.replace("/", ":")
-                fields = (str(timestamp), "::1", "C" if is_first else "E", changes_title, names.clean_user(revision["user"]), comment, '', str(size - prev_size))
+                fields = (str(timestamp), "::1", "C" if is_first else "E", changes_title, user, comment, '', str(size - prev_size))
                 print("\t".join(fields), file=f)
             prev_size = size
 

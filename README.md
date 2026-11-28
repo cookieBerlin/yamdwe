@@ -92,6 +92,8 @@ By default the imported revision history is left unchanged. Two options add mark
 * `--add_export_note` adds an extra latest revision by user `yamdwe` to the main page with a note about the export.
 * `--mark_last_revision` appends " + move from mediawiki to dokuwiki" to the comment of each page's current revision.
 
+Revisions whose text was hidden in MediaWiki (revision deletion) are skipped with a warning, because importing them as empty pages would look like the page was blanked. Hidden authors and comments are imported as empty fields.
+
 ### Running the export
 
 If installation goes well it should print the names of pages and images as it is exporting, and finally print "Done". This process can be slow, and can load up the Mediawiki server for large wikis.
