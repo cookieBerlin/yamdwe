@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 """
 Migrate user accounts from a Mediawiki installation to a Dokuwiki installation.
 
@@ -16,10 +16,8 @@ sudo apt-get install python-mysqldb
 Copyright (C) 2014 Angus Gratton
 Licensed under New BSD License as described in the file LICENSE.
 """
-#from __future__ import print_function, unicode_literals, absolute_import, division
-import argparse, sys, os.path, collections, getpass, re, codecs, MySQLdb
+import argparse, sys, os.path, collections, getpass, re, MySQLdb  # MySQLdb is provided by the 'mysqlclient' package
 import names
-#from pprint import pprint
 
 def main():
     args = arguments.parse_args()
@@ -62,7 +60,7 @@ def get_dokuwiki_users(userfile):
     """ Parse the dokuwiki users.auth file and return block of comment text, dict of user info structures """
     users = collections.OrderedDict()
     comments = ""
-    with codecs.open(userfile, "r", "utf-8") as f:
+    with open(userfile, "r", encoding="utf-8", newline="") as f:
         for line in f:
             if line.startswith("#") or line.strip() == "":
                 comments += line
@@ -79,28 +77,28 @@ def get_dokuwiki_users(userfile):
 
 def write_dokuwiki_users(userfile, comments, users):
     """ Write out a new users.auth file with the given users, and comments. """
-    with codecs.open(userfile, "w", "utf-8") as f:
-        f.write(unicode(comments))
+    with open(userfile, "w", encoding="utf-8", newline="") as f:
+        f.write(comments)
         for user in users.values():
-            line = u"%(login)s:%(pwhash)s:%(name)s:%(email)s:%(groups)s\n" % user
+            line = "%(login)s:%(pwhash)s:%(name)s:%(email)s:%(groups)s\n" % user
             f.write(line)
 
 def get_mediawiki_users(host, user, password, dbname, tableprefix):
-    print(host,user,password,dbname,tableprefix)
     db = MySQLdb.connect(passwd=password, user=user, host=host, db=dbname,
                          use_unicode=True, charset="utf8")
     c = db.cursor()
     c.execute("SELECT user_name,user_real_name,user_email,user_password FROM %suser" % tableprefix)
     users = {}
 
+    def _to_str(field):
+        # MediaWiki stores some columns as binary, so mysqlclient may return bytes
+        return field.decode("utf-8") if isinstance(field, (bytes, bytearray)) else str(field)
+
     def _escape(field):
-        if isinstance(field,unicode):
-            return field.replace(":", r"\:")
-        else:
-            return unicode(field, "utf-8").replace(":", r"\:")
+        return _to_str(field).replace(":", r"\:")
 
     for row in c.fetchall():
-        login = names.clean_user(unicode(row[0], "utf-8"))
+        login = names.clean_user(_to_str(row[0]))
         users[login] = {
             "login" : login,
             "pwhash" : _escape(row[3]),
