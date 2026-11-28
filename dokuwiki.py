@@ -177,7 +177,7 @@ class Exporter(object):
         """
         confpath = os.path.join(self.root, "conf", "local.php")
         try:
-            os.utime('myfile', None)
+            os.utime(confpath, None)
         except OSError:
             print(CACHE_WARNING_MSG % confpath)
 

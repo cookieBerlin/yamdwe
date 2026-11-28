@@ -136,6 +136,27 @@ class ExporterImagesTest(TempDirTestCase):
             self.assertEqual(f.read(), line)
 
 
+class InvalidateCacheTest(TempDirTestCase):
+    def test_touches_local_php(self):
+        root = make_dokuwiki_root(self.tmp)
+        confpath = os.path.join(root, "conf", "local.php")
+        with open(confpath, "w") as f:
+            f.write("<?php\n")
+        os.utime(confpath, (1000000000, 1000000000))
+        exporter = dokuwiki.Exporter(root)
+        with mock.patch("builtins.print") as printed:
+            exporter.invalidate_cache()
+        self.assertGreater(os.path.getmtime(confpath), 1000000000)
+        printed.assert_not_called()
+
+    def test_warns_if_local_php_missing(self):
+        root = make_dokuwiki_root(self.tmp)
+        exporter = dokuwiki.Exporter(root)
+        with mock.patch("builtins.print") as printed:
+            exporter.invalidate_cache()
+        self.assertIn(os.path.join(root, "conf", "local.php"), printed.call_args[0][0])
+
+
 class NamesTest(unittest.TestCase):
     def test_pagename(self):
         self.assertEqual(dokuwiki.make_dokuwiki_pagename("Main Page"), "main_page")

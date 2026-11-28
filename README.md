@@ -71,7 +71,9 @@ If you need to log in to to your Mediawiki install (either with a Mediawiki user
 
 If installation goes well it should print the names of pages and images as it is exporting, and finally print "Done". This process can be slow, and can load up the Mediawiki server for large wikis.
 
-Yamdwe may warn you at the end that it is unable to set [correct permissions for the Dokuwiki data directories and files](https://www.dokuwiki.org/install:permissions) - regardless, you should check and correct these manually.
+At the end yamdwe touches `conf/local.php` in the Dokuwiki installation so that Dokuwiki invalidates its page cache. If this fails, it prints the `touch` command to run by hand.
+
+Yamdwe may also warn you at the end that it is unable to set [correct permissions for the Dokuwiki data directories and files](https://www.dokuwiki.org/install:permissions) - regardless, you should check and correct these manually.
 
 Inevitably some content will not import cleanly, so a manual check/edit/cleanup pass is almost certainly necessary.
 
