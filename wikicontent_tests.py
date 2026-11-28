@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 """Test suite for mediawiki->dokuwiki conversions.
 
 Goes through every subdirectory of the tests/ directory. Each subdirectory contains:
@@ -14,10 +14,8 @@ Copyright (C) 2014 Angus Gratton
 Licensed under New BSD License as described in the file LICENSE.
 
 """
-from __future__ import print_function, unicode_literals, absolute_import, division
-import sys, os, codecs, inspect, traceback, difflib, unicodedata
-from pprint import pprint
-import wikicontent, yamdwe
+import sys, os, inspect, traceback, difflib
+import wikicontent
 
 DELIMITER="@"*40
 
@@ -97,10 +95,10 @@ def _readfile(dirpath, filename):
     empty string if file not found
     """
     try:
-        with codecs.open(os.path.join(dirpath, filename), "r", "utf-8") as f:
+        with open(os.path.join(dirpath, filename), "r", encoding="utf-8", newline="") as f:
             return f.read()
     except IOError:
-        return u""
+        return ""
 
 if __name__ == "__main__":
     try:

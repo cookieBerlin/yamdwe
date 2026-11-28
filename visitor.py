@@ -15,11 +15,11 @@ Simple example:
 
 @when(str)
 def myFunc(arg):
-    print "My string has length %d" % (len(arg))
+    print("My string has length %d" % (len(arg)))
 
 @when(int)
 def myFunc(arg):
-    print "My integer is %d" % arg
+    print("My integer is %d" % arg)
 
 myFunc("XYZ")
 My string has length 3
@@ -50,12 +50,12 @@ class SubB(Superclass):
 class MyVisitor:
     @when(Superclass, allow_cascaded_calls=True)
     def foo(self, s):
-        print "I am a superclass call"
+        print("I am a superclass call")
         return 1
 
     @when(SubA)
     def foo(self, a):
-        print "I am a subclass A call"
+        print("I am a subclass A call")
         return 2
 
 v=MyVisitor()
@@ -77,7 +77,7 @@ I am a superclass call
 Copyright 2011 Angus Gratton. Licensed under New BSD License as described in the file LICENSE.
 """
 
-import inspect, types
+import inspect
 
 # these are the "current" overloaded methods, the @is_visitor annotation
 # will blat them out again after the current class is defined (allowing multiple
@@ -102,7 +102,7 @@ class when(object):
         self.argtype = argtype
         self.allow_cascade=allow_cascaded_calls
     def __call__(self, func):
-        #print "assigning %s to func %s" % (self.argtype, func)
+        #print("assigning %s to func %s" % (self.argtype, func))
         self.func_name =func.__name__
         if not self.func_name in _methods:
             _methods[self.func_name] = method_overload(self.func_name)        
@@ -148,10 +148,6 @@ class method_overload(object):
         instance
         """
         argtype = type(args[0])
-        class Old:
-            pass
-        #if argtype is types.InstanceType: # old-style class
-        #    argtype = args[0].__class__
         hier = list(inspect.getmro(argtype)) # class hierarchy
         hier.reverse() # order w/ superclass first
         hier = [ t for t in hier if t in self.registry ]

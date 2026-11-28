@@ -6,8 +6,7 @@ Uses mwlib to parse the Mediawiki markup.
 Copyright (C) 2014 Angus Gratton
 Licensed under New BSD License as described in the file LICENSE.
 """
-#from __future__ import print_function, unicode_literals, absolute_import, division
-import re, string, dokuwiki, visitor
+import re, dokuwiki, visitor
 from mwlib.parser import *
 from mwlib.parser.refine import uparser
 
@@ -79,10 +78,6 @@ def convert_children(node, context):
     result = ""
     for child in node.children:
         res = convert(child, context, result.endswith("\n"))
-        #if type(res) is str:
-        #    res = unicode(res)
-        #if type(res) is not unicode:
-        #    print("Got invalid response '%s' when processing '%s'" % (res,child))
         if type(res) is not str:
             print("Got invalid response '%s' when processing '%s'" % (res,child))
         result += res

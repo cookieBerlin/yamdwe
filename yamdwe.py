@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 """
 Export all revisions of all pages, plus all images/meda, from a
 Mediawiki install to a Dokuwiki install. Mediawiki install can be
@@ -6,24 +6,17 @@ remote (uses API, but check terms of service.) Dokuwiki install is
 local.
 
 Requirements:
-Python 2.7, mwlib, simplemediawiki, requests
+Python 3.11+, mwlib, requests (simplemediawiki is bundled)
 
 Copyright (C) 2014 Angus Gratton
 Licensed under New BSD License as described in the file LICENSE.
 """
-#from __future__ import print_function, unicode_literals, absolute_import, division
-import argparse, sys, codecs, locale, getpass, datetime, json
-#from pprint import pprint
+import argparse, sys, getpass, datetime, json
 import mediawiki, dokuwiki, wikicontent
-# only needed to check for domain functionality
-import simplemediawiki, inspect
 
 def main():
     # the wikicontent code (that uses visitor module) tends to recurse quite deeply for complex pages
     sys.setrecursionlimit(20000)
-
-    # try not to crash if the output/console has a character we can't encode
-    #sys.stdout = codecs.getwriter(locale.getpreferredencoding())(sys.stdout, "replace")
 
     args = arguments.parse_args()
 
@@ -68,7 +61,7 @@ def main():
         if page["title"] == mainpage:
             latest = dict(page["revisions"][0])
             latest["user"] = "yamdwe"
-            now = datetime.datetime.utcnow().replace(microsecond=0)
+            now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0, tzinfo=None)
             latest["timestamp"] = now.isoformat() + "Z"
             latest["comment"] = "Automated note about use of yamdwe Dokuwiki import tool"
             latest["*"] += "\n\n(Automatically exported to Dokuwiki from Mediawiki by [https://github.com/projectgus/yamdwe Yamdwe] on %s.)" % (datetime.date.today().strftime("%x"))

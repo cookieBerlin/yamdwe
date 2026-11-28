@@ -16,11 +16,8 @@ def clean_id(name, preserve_case=False):
     main,ext = os.path.splitext(name)
 
     # remove accents
-    try:
-        decomposed = unicodedata.normalize("NFKD", main)
-        no_accent = ''.join(c for c in decomposed if ord(c)<0x7f)
-    except TypeError:
-        no_accent = main # name was plaintext to begin with
+    decomposed = unicodedata.normalize("NFKD", main)
+    no_accent = ''.join(c for c in decomposed if ord(c)<0x7f)
 
     # recombine without any other characters
     result = (re.sub(r'[^\w/:-]+', '_', no_accent) + ext)
