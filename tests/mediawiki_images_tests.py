@@ -3,7 +3,7 @@
 Tests for mediawiki_images.py (reading MediaWiki's images/ directory) and
 dokuwiki.Exporter.write_local_images (media with old versions).
 
-Run with:  .venv/bin/python -m unittest mediawiki_images_tests
+Run with:  .venv/bin/python -m unittest tests.mediawiki_images_tests
 """
 import calendar, contextlib, hashlib, io, os, shutil, sys, tempfile, time, unittest
 from unittest import mock
@@ -11,8 +11,8 @@ from unittest import mock
 import dokuwiki, mediawiki_images
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FIXTURE_DOKUWIKI = os.path.join(HERE, "test_fixtures", "dokuwiki")
-DUMP = os.path.join(HERE, "test_fixtures", "mediawiki_dump.xml")
+FIXTURE_DOKUWIKI = os.path.join(HERE, "fixtures", "dokuwiki")
+DUMP = os.path.join(HERE, "fixtures", "mediawiki_dump.xml")
 
 
 def ts(text):

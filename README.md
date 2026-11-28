@@ -48,19 +48,15 @@ Use a Python virtual environment to keep yamdwe's dependencies isolated from the
 
 Then run the tools with the virtual environment's interpreter, e.g. `.venv/bin/python yamdwe.py ...`.
 
-To run the tests:
+To run all tests (the test scripts, reference cases and fixtures are in `tests/`):
 
-    .venv/bin/python wikicontent_tests.py
-    .venv/bin/python -m unittest exporter_tests
-    .venv/bin/python -m unittest names_tests
-    .venv/bin/python -m unittest mediawiki_dump_tests
-    .venv/bin/python -m unittest mediawiki_images_tests
-    .venv/bin/python -m unittest mdcontent_tests
-    .venv/bin/python -m unittest multilingual_tests
+    .venv/bin/python -m unittest discover -s tests -t . -p "*_tests.py"
 
-`names_tests` also compares the page name cleaning with Dokuwiki's own PHP code if PHP is installed and `DOKUWIKI_SRC` points to an unpacked Dokuwiki release; otherwise that test is skipped:
+A single test file runs with e.g. `.venv/bin/python -m unittest tests.mdcontent_tests`, a single Dokuwiki syntax case with `.venv/bin/python -m tests.wikicontent_tests notoc`.
 
-    DOKUWIKI_SRC=/path/to/dokuwiki-release .venv/bin/python -m unittest names_tests
+The name tests also compare the page name cleaning with Dokuwiki's own PHP code if PHP is installed and `DOKUWIKI_SRC` points to an unpacked Dokuwiki release; otherwise that test is skipped:
+
+    DOKUWIKI_SRC=/path/to/dokuwiki-release .venv/bin/python -m unittest discover -s tests -t . -p "*_tests.py"
 
 If the installation of mwlib fails, install the build dependencies recommended for mwlib: https://mwlib.readthedocs.io/en/latest/installation.html
 
@@ -238,8 +234,8 @@ submitting an even better bug report? Are you comfortable using git &
 github?
 
 * Fork the yamdwe repository on github.
-* Add a test case directory under tests/ and place the problematic Mediawiki markup into a file `mediawiki.txt`, and the desired correct Dokuwiki output into `dokuwiki.txt`.
-* Run `wikicontent_tests.py` to verify that the incorrect output you expected is printed as part of the test failure.
+* Add a test case directory under `tests/dokuwiki_cases/` (or `tests/markdown_cases/` for the Markdown output, with `markdown.txt`) and place the problematic Mediawiki markup into a file `mediawiki.txt`, and the desired correct Dokuwiki output into `dokuwiki.txt`.
+* Run `python -m tests.wikicontent_tests` (or `python -m unittest tests.mdcontent_tests`) to verify that the incorrect output you expected is printed as part of the test failure.
 * Add a commmit which adds the new test case directory.
 * Submit a Pull Request for the test failure. Use the Pull Request description field to explain the problem.
 

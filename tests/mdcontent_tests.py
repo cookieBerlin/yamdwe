@@ -2,9 +2,9 @@
 """
 Tests for the Markdown output (mdcontent.py, --format markdown) for the DokuWiki commonmark plugin.
 
-The reference cases are in tests_markdown/<case>/ (mediawiki.txt -> markdown.txt).
+The reference cases are in tests/markdown_cases/<case>/ (mediawiki.txt -> markdown.txt).
 
-Run with:  .venv/bin/python -m unittest mdcontent_tests
+Run with:  .venv/bin/python -m unittest tests.mdcontent_tests
 """
 import contextlib, io, os, shutil, sys, tempfile, unittest
 from unittest import mock
@@ -12,9 +12,9 @@ from unittest import mock
 import dokuwiki, mdcontent, names
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FIXTURE_DOKUWIKI = os.path.join(HERE, "test_fixtures", "dokuwiki")
-CASES = os.path.join(HERE, "tests_markdown")
-DUMP = os.path.join(HERE, "test_fixtures", "mediawiki_dump.xml")
+FIXTURE_DOKUWIKI = os.path.join(HERE, "fixtures", "dokuwiki")
+CASES = os.path.join(HERE, "markdown_cases")
+DUMP = os.path.join(HERE, "fixtures", "mediawiki_dump.xml")
 
 
 def setUpModule():

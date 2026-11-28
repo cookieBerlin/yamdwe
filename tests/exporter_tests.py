@@ -4,7 +4,7 @@ Unit tests for the parts of yamdwe not covered by wikicontent_tests.py:
 the DokuWiki exporter, the MediaWiki importer's error handling,
 the bundled simplemediawiki HTTP auth, name munging and the user export.
 
-Run with:  .venv/bin/python -m unittest exporter_tests
+Run with:  .venv/bin/python -m unittest tests.exporter_tests
 """
 import base64, contextlib, gzip, io, json, os, shutil, sys, tempfile, types, unittest
 from unittest import mock
@@ -15,7 +15,7 @@ import dokuwiki, mediawiki, names, simplemediawiki
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # small handwritten subset of Dokuwiki's character tables (inc/Utf8/tables/)
-FIXTURE_DOKUWIKI = os.path.join(HERE, "test_fixtures", "dokuwiki")
+FIXTURE_DOKUWIKI = os.path.join(HERE, "fixtures", "dokuwiki")
 
 
 def configure_fixture_names(**settings):

@@ -19,22 +19,13 @@ jobs:
       # Running yamdwe itself only confirms the main program imports correctly
       - name: yamdwe --help
         run: .venv/bin/python yamdwe.py --help
-      - name: Conversion tests
-        run: .venv/bin/python wikicontent_tests.py
-      - name: Unit tests
-        run: |
-          .venv/bin/python -m unittest exporter_tests
-          .venv/bin/python -m unittest mediawiki_dump_tests
-          .venv/bin/python -m unittest mediawiki_images_tests
-          .venv/bin/python -m unittest mdcontent_tests
-          .venv/bin/python -m unittest multilingual_tests
-      # names.py is a port of Dokuwiki's cleanID(); compare it with the real PHP code of a Dokuwiki release
+      # names.py is a port of Dokuwiki's cleanID(); the name tests compare it with the real PHP code of a Dokuwiki release
       - name: Download Dokuwiki release for the name parity test
         run: |
           php --version
           mkdir -p "$RUNNER_TEMP/dokuwiki"
           curl -sSL https://github.com/dokuwiki/dokuwiki/archive/refs/tags/release-2026-07-14c.tar.gz | tar -xz -C "$RUNNER_TEMP/dokuwiki" --strip-components=1
-      - name: Name tests (including parity with Dokuwiki)
+      - name: All tests
         env:
           DOKUWIKI_SRC: ${{ runner.temp }}/dokuwiki
-        run: .venv/bin/python -m unittest -v names_tests
+        run: .venv/bin/python -m unittest discover -v -s tests -t . -p "*_tests.py"

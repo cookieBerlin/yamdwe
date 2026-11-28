@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
 Tests for mediawiki_dump.py (reading a MediaWiki XML dump) and an end-to-end run of
-yamdwe.main() from the dump in test_fixtures/ into a temporary Dokuwiki directory.
+yamdwe.main() from the dump in tests/fixtures/ into a temporary Dokuwiki directory.
 
-Run with:  .venv/bin/python -m unittest mediawiki_dump_tests
+Run with:  .venv/bin/python -m unittest tests.mediawiki_dump_tests
 """
 import bz2, contextlib, gzip, io, os, shutil, sys, tempfile, unittest
 from unittest import mock
@@ -11,8 +11,8 @@ from unittest import mock
 import mediawiki_dump
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DUMP = os.path.join(HERE, "test_fixtures", "mediawiki_dump.xml")
-FIXTURE_DOKUWIKI = os.path.join(HERE, "test_fixtures", "dokuwiki")
+DUMP = os.path.join(HERE, "fixtures", "mediawiki_dump.xml")
+FIXTURE_DOKUWIKI = os.path.join(HERE, "fixtures", "dokuwiki")
 
 
 def quiet():

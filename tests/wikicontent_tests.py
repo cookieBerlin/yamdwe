@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Test suite for mediawiki->dokuwiki conversions.
 
-Goes through every subdirectory of the tests/ directory. Each subdirectory contains:
+Goes through every subdirectory of tests/dokuwiki_cases/. Each subdirectory contains:
 
 * mediawiki.txt -> snippet of Mediawiki syntax to be converted.
 * dokuwiki.txt -> correct Dokuwiki output to be expected.
@@ -14,7 +14,7 @@ Copyright (C) 2014 Angus Gratton
 Licensed under New BSD License as described in the file LICENSE.
 
 """
-import sys, os, inspect, traceback, difflib
+import sys, os, inspect, traceback, difflib, unittest
 import names, wikicontent
 
 DELIMITER="@"*40
@@ -71,12 +71,12 @@ def run_test(testdir):
 def tests_dirpath():
     """ Return path to the test directory """
     execdir = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentframe())))
-    return os.path.join(execdir, "tests")
+    return os.path.join(execdir, "dokuwiki_cases")
 
 def configure_names():
     """ Page names in links are cleaned with Dokuwiki's rules; use the test subset of its character tables """
     execdir = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentframe())))
-    names.configure_from_dokuwiki(os.path.join(execdir, "test_fixtures", "dokuwiki"))
+    names.configure_from_dokuwiki(os.path.join(execdir, "fixtures", "dokuwiki"))
 
 def run_all_tests():
     """
@@ -105,12 +105,25 @@ def _readfile(dirpath, filename):
     except IOError:
         return ""
 
+class DokuwikiCasesTest(unittest.TestCase):
+    """ Runs every case of tests/dokuwiki_cases/ as a subtest, so the cases also run with 'unittest discover' """
+
+    def test_cases(self):
+        configure_names()
+        testsdir = tests_dirpath()
+        cases = sorted(c for c in os.listdir(testsdir) if os.path.isdir(os.path.join(testsdir, c)))
+        self.assertTrue(cases)
+        for case in cases:
+            with self.subTest(case=case):
+                self.assertTrue(run_test(os.path.join(testsdir, case)), "case %s failed, see the output above" % case)
+
+
 if __name__ == "__main__":
     configure_names()
     try:
         if sys.argv[1] in ["-h", "--help"]:
-            print("Usage: %s <optional test name>" % (sys.argv[0]))
-            print("(If test name not specified, all tests in tests/ directory will be run.)")
+            print("Usage: python -m tests.wikicontent_tests <optional test name>")
+            print("(If test name not specified, all tests in tests/dokuwiki_cases/ will be run.)")
             sys.exit(0)
     except IndexError:
         pass

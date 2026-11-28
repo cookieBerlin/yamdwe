@@ -2,9 +2,9 @@
 """
 Tests for MediaWikis in other languages: mediawiki_namespaces.NamespaceMap, the automatic
 rewriting of localized link prefixes, --namespace_names, and end-to-end exports of the German
-and French test dumps (test_fixtures/mediawiki_dump_de.xml, mediawiki_dump_fr.xml).
+and French test dumps (tests/fixtures/mediawiki_dump_de.xml, mediawiki_dump_fr.xml).
 
-Run with:  .venv/bin/python -m unittest multilingual_tests
+Run with:  .venv/bin/python -m unittest tests.multilingual_tests
 """
 import contextlib, io, os, shutil, sys, tempfile, unittest
 from unittest import mock
@@ -12,8 +12,8 @@ from unittest import mock
 import dokuwiki, mediawiki, mediawiki_dump, mediawiki_namespaces
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FIXTURE_DOKUWIKI = os.path.join(HERE, "test_fixtures", "dokuwiki")
-DUMPS = {lang: os.path.join(HERE, "test_fixtures", "mediawiki_dump_%s.xml" % lang) for lang in ("de", "fr")}
+FIXTURE_DOKUWIKI = os.path.join(HERE, "fixtures", "dokuwiki")
+DUMPS = {lang: os.path.join(HERE, "fixtures", "mediawiki_dump_%s.xml" % lang) for lang in ("de", "fr")}
 
 # the parts of the API siteinfo response of a German wiki that are used
 GERMAN_API_SITEINFO = {

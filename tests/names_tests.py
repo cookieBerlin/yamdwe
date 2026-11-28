@@ -2,19 +2,19 @@
 """
 Tests for names.py, the port of Dokuwiki's cleanID(), cleanUser() and utf8_encodeFN().
 
-The unit tests use the small table subset in test_fixtures/dokuwiki/.
+The unit tests use the small table subset in tests/fixtures/dokuwiki/.
 
 The parity test compares the port with Dokuwiki's own PHP code. It runs only if PHP is
 installed and DOKUWIKI_SRC points to a Dokuwiki source tree (e.g. an unpacked release):
 
-    DOKUWIKI_SRC=../dokuwiki-src/dokuwiki-release-2026-07-14c .venv/bin/python -m unittest names_tests
+    DOKUWIKI_SRC=../dokuwiki-src/dokuwiki-release-2026-07-14c .venv/bin/python -m unittest tests.names_tests
 """
 import contextlib, io, json, os, random, shutil, subprocess, tempfile, unittest
 
 import dokuwiki, names
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FIXTURE_DOKUWIKI = os.path.join(HERE, "test_fixtures", "dokuwiki")
+FIXTURE_DOKUWIKI = os.path.join(HERE, "fixtures", "dokuwiki")
 FIXTURE_TABLES = os.path.join(FIXTURE_DOKUWIKI, names.TABLES_SUBDIR)
 DOKUWIKI_SRC = os.environ.get("DOKUWIKI_SRC")
 
