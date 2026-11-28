@@ -82,9 +82,12 @@ class DokuwikiNames(object):
         return urllib.parse.quote_plus(path, safe="").replace("~", "%7E").replace("%2F", "/")
 
 
-def read_dokuwiki_settings(root):
-    """ Read deaccent, sepchar, useslash and fnencode from conf/dokuwiki.php, conf/local.php and conf/local.protected.php """
-    settings = dict(DEFAULT_SETTINGS)
+def read_dokuwiki_settings(root, defaults=DEFAULT_SETTINGS):
+    """
+    Read Dokuwiki settings from conf/dokuwiki.php, conf/local.php and conf/local.protected.php.
+    Only the keys of 'defaults' are read (default: deaccent, sepchar, useslash and fnencode).
+    """
+    settings = dict(defaults)
     pattern = re.compile(r"^\s*\$conf\[['\"](\w+)['\"]\]\s*=\s*(.+?)\s*;", re.MULTILINE)
     for name in CONF_FILES:
         path = os.path.join(root, "conf", name)

@@ -53,12 +53,14 @@ def main():
         pages = importer.get_all_pages()
     print("Found %d pages to export..." % len(pages))
 
+    mainpage = importer.get_main_pagetitle()
+
     # Optionally add a shameless "exported by yamdwe" note to the front page of the wiki
     if args.add_export_note:
-        add_export_note(pages, importer.get_main_pagetitle())
+        add_export_note(pages, mainpage)
 
-    # Export pages to Dokuwiki format
-    exporter.write_pages(pages)
+    # Export pages to Dokuwiki format; the main page becomes the namespace start page unless --keep_main_page_name
+    exporter.write_pages(pages, None if args.keep_main_page_name else mainpage)
 
     # Bring over images
     if args.partial_images:
@@ -127,6 +129,7 @@ arguments.add_argument('--link_mapping', metavar='LOCAL=CANONICAL', action='appe
 arguments.add_argument('--add_export_note', action="store_true", help="Add an extra revision by user 'yamdwe' to the main page with a note about the export (default: history is left unchanged)")
 arguments.add_argument('--mark_last_revision', action="store_true", help="Append '%s' to the comment of each page's current revision (default: comments are left unchanged)" % dokuwiki.LAST_REVISION_MARK.strip())
 arguments.add_argument('--namespace', metavar='NAMESPACE', help="Put all pages, media and internal links under this Dokuwiki namespace, e.g. 'intern' (default: root namespace)")
+arguments.add_argument('--keep_main_page_name', action="store_true", help="Keep the converted name of the MediaWiki main page (default: it becomes the start page of the target namespace, e.g. 'intern:start', and links to it are rewritten)")
 arguments.add_argument('--deaccent', type=int, choices=[0, 1, 2], help="Override Dokuwiki's 'deaccent' setting for page names: 0 keep accents, 1 replace them (ü -> ue), 2 romanize (default: read from the Dokuwiki configuration)")
 arguments.add_argument('--dump_namespaces', metavar='NUMBERS', default="0", help="With an XML dump: comma separated MediaWiki namespace numbers to import (default: 0, the main namespace, like the API export)")
 arguments.add_argument('--query_delay', default=0, type=float, help="Sleep this amount of seconds between queries to mediawiki")

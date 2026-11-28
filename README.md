@@ -129,6 +129,10 @@ By default pages are imported into the root namespace. With `--namespace` all pa
 
 `Projects/Foo` then becomes `intern:projects:foo`, images go to `intern:file:`, and links are written as `[[intern:...]]`. Links to a section of the same page (`[[#Section]]`) are left as they are.
 
+### Main page
+
+The MediaWiki main page becomes the start page of the target namespace, e.g. `start` or with `--namespace intern` the page `intern:start`, and all links to it are rewritten. The start page name is read from the Dokuwiki setting `$conf['start']` (default `start`). If another MediaWiki page already gets that name, the main page keeps its converted name and yamdwe prints a warning. `--keep_main_page_name` keeps the converted name in any case.
+
 ### Running the export
 
 If installation goes well it should print the names of pages and images as it is exporting, and finally print "Done". This process can be slow, and can load up the Mediawiki server for large wikis.

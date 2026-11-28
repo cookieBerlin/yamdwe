@@ -41,12 +41,13 @@ def canonicalise_file_namespace(target):
     """
     return re.sub(mw_file_namespace_aliases, dw_file_namespace, target)
 
-def convert_pagecontent(title, content, namespace_prefix=""):
+def convert_pagecontent(title, content, namespace_prefix="", page_ids=None):
     """
     Convert a string in Mediawiki content format to a string in
     Dokuwiki content format.
 
     namespace_prefix (e.g. "intern:") is put in front of all internal page and file links.
+    page_ids maps cleaned page names to the names they are exported as (e.g. the main page to "start").
     """
 
     # this is a hack for mwlib discarding the content of <nowiki> tags
@@ -68,6 +69,7 @@ def convert_pagecontent(title, content, namespace_prefix=""):
     context["list_stack"] = []
     context["nowiki_plaintext"] = nowiki_plaintext # hacky way of attaching to child nodes
     context["namespace_prefix"] = namespace_prefix
+    context["page_ids"] = page_ids or {}
     result = convert(root, context, False)
 
     # mwlib doesn't parse NOTOC, so check for it manually
@@ -309,7 +311,8 @@ def convert_internal_link(mw_target, context):
         page = mw_target
         anchor = None
     if len(page):
-        page = context["namespace_prefix"] + dokuwiki.make_dokuwiki_pagename(page)
+        page = dokuwiki.make_dokuwiki_pagename(page)
+        page = context["namespace_prefix"] + context["page_ids"].get(page, page)
     if anchor is not None:
         page = page + "#" + dokuwiki.make_dokuwiki_heading_id(anchor)
     return page

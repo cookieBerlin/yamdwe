@@ -141,6 +141,15 @@ class EndToEndTest(TempDirTestCase):
         # the revision with hidden text is skipped, the hidden user and comment stay empty
         self.assertEqual([(c[2], c[4], c[5]) for c in changes], [("C", "bob", "New"), ("E", "", "")])
         self.assertFalse(os.path.exists(os.path.join(root, "data", "pages", "intern", "user")))
+        # the main page 'Main Page' becomes the namespace start page
+        self.assertIn("Main page 'Main Page' becomes 'intern:start'", out)
+        self.assertIn("Welcome to the wiki!", self.read(root, "pages", "intern", "start.txt"))
+        self.assertFalse(os.path.exists(os.path.join(root, "data", "pages", "intern", "main_page.txt")))
+
+    def test_keep_main_page_name(self):
+        root, _ = self.run_yamdwe("--namespace", "intern", "--keep_main_page_name")
+        self.assertIn("Welcome to the wiki!", self.read(root, "pages", "intern", "main_page.txt"))
+        self.assertFalse(os.path.exists(os.path.join(root, "data", "pages", "intern", "start.txt")))
 
 
 if __name__ == "__main__":

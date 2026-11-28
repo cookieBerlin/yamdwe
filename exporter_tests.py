@@ -326,6 +326,52 @@ class NamespaceTest(TempDirTestCase):
         self.assertEqual(wikicontent.convert_pagecontent("x", "[[Main Page]]").strip(), "[[main_page]]")
 
 
+class MainPageTest(TempDirTestCase):
+    @staticmethod
+    def page(title, text):
+        return {"title": title, "revisions": [{"timestamp": "2020-01-01T10:00:00Z", "user": "A", "comment": "", "size": 1, "*": text}]}
+
+    def export(self, pages, main_page, conf=None, **kwargs):
+        root = make_dokuwiki_root(self.tmp)
+        if conf:
+            with open(os.path.join(root, "conf", "local.php"), "w") as f:
+                f.write("<?php\n" + conf + "\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            dokuwiki.Exporter(root, **kwargs).write_pages(pages, main_page)
+        return root, out.getvalue()
+
+    def read(self, root, *path):
+        with open(os.path.join(root, "data", *path), encoding="utf-8") as f:
+            return f.read()
+
+    def test_main_page_becomes_namespace_start(self):
+        pages = [self.page("Main Page", "Welcome"), self.page("Other", "Back to [[Main Page]] or [[Main Page#News|news]]")]
+        root, out = self.export(pages, "Main Page", namespace="intern")
+        self.assertIn("Main page 'Main Page' becomes 'intern:start'", out)
+        self.assertIn("Welcome", self.read(root, "pages", "intern", "start.txt"))
+        self.assertFalse(os.path.exists(os.path.join(root, "data", "pages", "intern", "main_page.txt")))
+        other = self.read(root, "pages", "intern", "other.txt")
+        self.assertIn("[[intern:start]]", other)
+        self.assertIn("[[intern:start#News|news]]", other)
+        self.assertEqual(self.read(root, "meta", "intern", "start.changes").split("\t")[3], "intern:start")
+
+    def test_root_namespace_and_configured_start_name(self):
+        root, _ = self.export([self.page("Main Page", "Welcome")], "Main Page", conf="$conf['start'] = 'Home';")
+        self.assertIn("Welcome", self.read(root, "pages", "home.txt"))
+
+    def test_existing_start_page_is_not_overwritten(self):
+        pages = [self.page("Main Page", "Welcome"), self.page("Start", "Existing start page")]
+        root, out = self.export(pages, "Main Page", namespace="intern")
+        self.assertIn("Not renaming the main page", out)
+        self.assertIn("Welcome", self.read(root, "pages", "intern", "main_page.txt"))
+        self.assertIn("Existing start page", self.read(root, "pages", "intern", "start.txt"))
+
+    def test_without_main_page_names_are_kept(self):
+        root, _ = self.export([self.page("Main Page", "Welcome")], None)
+        self.assertIn("Welcome", self.read(root, "pages", "main_page.txt"))
+
+
 class InvalidateCacheTest(TempDirTestCase):
     def test_touches_local_php(self):
         root = make_dokuwiki_root(self.tmp)

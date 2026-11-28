@@ -33,6 +33,10 @@ class Exporter(object):
         # clean names exactly like this Dokuwiki installation does (its character tables and conf/ settings)
         names.configure_from_dokuwiki(rootpath, deaccent)
         self.ns_prefix = make_namespace_prefix(namespace)
+        # name of the namespace start page ($conf['start'], default 'start'), used for the Mediawiki main page
+        self.start_page = names.clean_id(str(names.read_dokuwiki_settings(rootpath, {"start": "start"})["start"]))
+        # cleaned Mediawiki page name -> Dokuwiki page name, for pages that are renamed (the main page)
+        self.page_ids = {}
 
         # check a 'data' directory exists, establish pathes for each subdirectory
         self.data = os.path.join(rootpath, "data")
@@ -50,13 +54,31 @@ class Exporter(object):
         conv_args.link_mappings = dict(link_mappings or {})
         self.pmw2dw_conv = pmw2dw_converter(conv_args)
 
-    def write_pages(self, pages):
+    def write_pages(self, pages, main_page=None):
         """
         Given 'pages' as a list of mediawiki pages with revisions attached, export them to dokuwiki pages
+
+        main_page: title of the Mediawiki main page. It becomes the start page of the target namespace
+        (e.g. intern:start), and all links to it are rewritten. None keeps its converted name.
         """
+        self.page_ids = self._main_page_mapping(pages, main_page)
         for page in pages:
             self._convert_page(page)
         self._aggregate_changes(self.meta, "_dokuwiki.changes")
+
+    def _main_page_mapping(self, pages, main_page):
+        if not main_page or not self.start_page:
+            return {}
+        main_id = make_dokuwiki_pagename(main_page)
+        if not main_id or main_id == self.start_page:
+            return {}
+        clashes = [p["title"] for p in pages if p["title"] != main_page and make_dokuwiki_pagename(p["title"]) == self.start_page]
+        if clashes:
+            print("WARNING: Not renaming the main page '%s' to '%s%s', the page '%s' already has that name" %
+                  (main_page, self.ns_prefix, self.start_page, clashes[0]))
+            return {}
+        print("Main page '%s' becomes '%s%s'" % (main_page, self.ns_prefix, self.start_page))
+        return {main_id: self.start_page}
 
     def write_images(self, images, file_namespace, http_user=None, http_pass=None):
         """
@@ -104,6 +126,7 @@ class Exporter(object):
         if not cleaned:
             print("WARNING: Skipping page '%s', its name is empty after cleaning" % page['title'])
             return
+        cleaned = self.page_ids.get(cleaned, cleaned)
         full_title = self.ns_prefix + cleaned
 
         # Mediawiki pagenames can contain namespace :s, convert these to dokuwiki / paths on the filesystem (becoming : namespaces in dokuwiki).
@@ -134,7 +157,7 @@ class Exporter(object):
             timestamp = get_timestamp(revision)
             content = self.pmw2dw_conv.pre_process(revision["*"], page['title'] + "/" + str(timestamp))
             if content:  # mwlib uparser throws error if no content
-                content = wikicontent.convert_pagecontent(full_title, content, self.ns_prefix)
+                content = wikicontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids)
             else:
                 print(f"{page['title']} had no content, skipping!")
             content = self.pmw2dw_conv.post_process(content)
