@@ -28,49 +28,32 @@ Yamdwe has now been used successfully on many wikis of various sizes. If you've 
 
 # Requirements
 
-* Python 2.7 or newer (Python 3 not supported by all dependencies at time of writing.)
+* Python 3.11 or newer
 * [requests module](http://docs.python-requests.org/en/latest/)
-* [simplemediawiki module](http://pythonhosted.org/simplemediawiki/)
-* [mwlib module](http://mwlib.readthedocs.org/en/latest/index.html)
+* [mwlib module](http://mwlib.readthedocs.org/en/latest/index.html) 0.19
+* simplemediawiki is bundled as `simplemediawiki.py` (the PyPI release only supports Python 2)
 
 ## If exporting users is required
 
-* [Python MySQLDb](http://sourceforge.net/projects/mysql-python/)
+* [mysqlclient](https://pypi.org/project/mysqlclient/) (provides the `MySQLdb` module)
 
 # Using yamdwe
 
-## Installation "the Python way"
+## Installation
 
-Note: It's strongly recommended to use a [virtualenv](https://virtualenv.pypa.io/en/latest/) environment to keep yamdwe's libraries isolated from the rest of your system. yamdwe has over 20 package dependencies including some very specific versions to support mwlib. Good introductory posts about virtualenv can be found [here](http://davedash.com/tutorial/virtualenv/) and [also here](http://www.dabapps.com/blog/introduction-to-pip-and-virtualenv-python/). You may want to check out [virtualenvwrapper](http://virtualenvwrapper.readthedocs.org/), which provides handy shortcuts for common virtualenv operations.
+Use a Python virtual environment to keep yamdwe's dependencies isolated from the rest of your system:
 
-Once the virtualenv is made and activated:
+    python3 -m venv .venv
+    .venv/bin/pip install -r requirements.txt
 
-    pip install -r requirements.txt
+Then run the tools with the virtual environment's interpreter, e.g. `.venv/bin/python yamdwe.py ...`.
 
-## Alternative Installation for Debian/Ubuntu Linux
+To run the tests:
 
-Installing everything via pip as shown above means compiling some
-common packages from source. Here's an alternative set of commands to
-set up a virtualenv on Debian/Ubuntu, but with some common packages
-installed into the main system:
+    .venv/bin/python wikicontent_tests.py
+    .venv/bin/python -m unittest exporter_tests
 
-    sudo apt-get install python-mysqldb python-pip python-lxml python-requests python-dev python-virtualenv
-    virtualenv --system-site-packages -p python2.7 env
-	source env/bin/activate
-	pip install simplemediawiki==1.2.0b2
-	pip install -i http://pypi.pediapress.com/simple/ mwlib
-
-(Once done working with yamdwe, run `deactivate` to leave the virtualenv, `source env/bin/activate` again to re-enter it).
-
-If the installation of mwlib fails install the packages recommended for mwlib https://mwlib.readthedocs.io/en/latest/installation.html#ubuntu-install
-
-	sudo apt-get install -y gcc g++ make python python-dev python-virtualenv   \
- 	 libjpeg-dev libz-dev libfreetype6-dev liblcms-dev                   \
- 	 libxml2-dev libxslt-dev                                             \
- 	 ocaml-nox git-core                                                  \
- 	 python-imaging python-lxml                                          \
-  	 texlive-latex-recommended ploticus dvipng imagemagick               \
- 	 pdftk
+If the installation of mwlib fails, install the build dependencies recommended for mwlib: https://mwlib.readthedocs.io/en/latest/installation.html
 
 ## Set up Dokuwiki
 
@@ -86,11 +69,7 @@ To start an export, you will need the URL of the mediawiki API (usually http://m
 
     yamdwe.py MEDIAWIKI_API_URL DOKUWIKI_ROOT_PATH
 
-If you need to log in to to your Mediawiki install (either with a Mediawiki username and if you are in a domain with the domain-name, or via HTTP Basic Auth) then run `yamdwe.py -h` to view the command line options for authentication.
-
-Domain functionality is added through the "develop" branch of this [simplemediawiki fork](https://github.com/BlackLotus/python-simplemediawiki/tree/develop) and can be used through.
-
-    yamdwe.py --wiki_domain WIKI_DOMAIN MEDIAWIKI_API_URL DOKUWIKI_ROOT_PATH
+If you need to log in to to your Mediawiki install (either with a Mediawiki username or via HTTP Basic Auth) then run `yamdwe.py -h` to view the command line options for authentication.
 
 If installation goes well it should print the names of pages and images as it is exporting, and finally print "Done". This process can be slow, and can load up the Mediawiki server for large wikis.
 

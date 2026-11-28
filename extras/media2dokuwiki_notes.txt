@@ -18,14 +18,7 @@ Original: https://github.com/projectgus/yamdwe/
 Better simplemediawiki: https://github.com/iliana/python-simplemediawiki
 Mediawiki API examples: https://www.mediawiki.org/w/api.php?action=help&modules=query
 
-Pip installs:
-mwlib
-simplemediawiki
-requests
-six
-py
-pypdf
-pyparsing
+Pip installs: see requirements.txt
 
 General info:
 This code was used to transfer part of an old Finnish mediawiki install to a dokuwiki elsewhere in 2026-02.  If you want to use it, good luck and hopefully you understand Python so you can make the modifications you need.  
