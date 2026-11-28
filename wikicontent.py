@@ -9,8 +9,7 @@ Licensed under New BSD License as described in the file LICENSE.
 #from __future__ import print_function, unicode_literals, absolute_import, division
 import re, string, dokuwiki, visitor
 from mwlib.parser import *
-from mwlib import parser, refine
-from mwlib.refine import uparser
+from mwlib.parser.refine import uparser
 
 # Regex to match any known File: namespace (can be updated based on the mediawiki installation language)
 mw_file_namespace_aliases = re.compile("^(Image|File):", re.IGNORECASE)
