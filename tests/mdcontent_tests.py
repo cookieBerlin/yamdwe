@@ -136,6 +136,29 @@ class DokuwikiSyntaxProtectionTest(unittest.TestCase):
         self.assertIn(r"%%\_\_z\_\_%%", out)
 
 
+class TableTest(unittest.TestCase):
+    def test_simple_table_is_gfm(self):
+        out = convert("{|\n! A !! B\n|-\n| 1 || 2\n|}")
+        self.assertTrue(out.startswith("| A"))
+        self.assertNotIn("dokuwiki", out)
+
+    def test_colspan_rowspan(self):
+        out = convert('{|\n! colspan="2" | Head\n|-\n| rowspan="2" | tall || x\n|-\n| y\n|-\n| colspan="2" | wide\n|}')
+        self.assertEqual(out.strip(), "```dokuwiki\n^ Head ^^\n| tall | x |\n| ::: | y |\n| wide ||\n```")
+
+    def test_no_header_and_cell_content(self):
+        out = convert("{|\n| '''b''' ''i'' [[Page|label]] || __x__<ref>note</ref>\n|}")
+        self.assertEqual(out.strip(), "```dokuwiki\n| **b** //i// [[:page|label]] | %%__x__%%((note)) |\n```")
+
+    def test_list_in_cell(self):
+        out = convert("{|\n! A\n|-\n|\n* x\n* y\n|}")
+        self.assertIn(r"| - x \\ - y |", out)
+
+    def test_caption_above_table(self):
+        out = convert('{|\n|+ The caption\n! A !! B\n|-\n| colspan="2" | wide\n|}')
+        self.assertTrue(out.startswith("The caption\n\n```dokuwiki\n"))
+
+
 class ExporterMarkdownTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory(dir=HERE, prefix=".test-")

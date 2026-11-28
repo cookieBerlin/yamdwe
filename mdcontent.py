@@ -236,11 +236,12 @@ def _protect_inlines(inlines, at_line_start=False):
     return out
 
 
-def _fenced_code(attr, code):
+def _fenced_code(attr, code, keep_info=False):
     longest = max([len(run) for run in re.findall(r"`+", code)] + [2])
     fence = "`" * (longest + 1)
     info = attr[1][0] if attr[1] else ""
-    info = CODE_INFO_MAP.get(info.lower(), info)
+    if not keep_info:
+        info = CODE_INFO_MAP.get(info.lower(), info)
     return RawBlock("markdown", "%s%s\n%s\n%s" % (fence, info, code, fence))
 
 
@@ -274,7 +275,11 @@ def _protect_blocks(blocks):
             out.extend(_protect_blocks(c[1]))
             continue
         elif t == "Table":
-            node = _protect_table(node)
+            if _is_simple_table(node):
+                node = _protect_table(node)
+            else:
+                out.extend(_dokuwiki_table(node))
+                continue
         out.append(node)
     return out
 
@@ -292,3 +297,159 @@ def _protect_table(node):
         cells(body[3])
     cells(foot[1])
     return node
+
+
+# --- Tables ---
+#
+# Simple tables (one header row, no merged cells, one line of text per cell) are written as GFM
+# tables. Everything else would become an HTML table, which DokuWiki shows as text, so such tables
+# are written in DokuWiki table syntax inside a ```dokuwiki block, which the commonmark plugin
+# passes to DokuWiki unchanged (colspan: empty following cells, rowspan: ':::' in the cells below).
+
+
+def _rows(node):
+    """ (head rows, body rows, foot rows) of a Pandoc table, each row a list of cells """
+    attr, caption, colspecs, head, bodies, foot = node["c"]
+    body_rows = []
+    for body in bodies:
+        body_rows.extend(body[2])
+        body_rows.extend(body[3])
+    return [r[1] for r in head[1]], [r[1] for r in body_rows], [r[1] for r in foot[1]]
+
+
+def _is_simple_table(node):
+    head, body, foot = _rows(node)
+    if len(head) != 1 or foot:
+        return False
+    for row in head + body:
+        for cell in row:
+            rowspan, colspan, blocks = cell[2], cell[3], cell[4]
+            if rowspan != 1 or colspan != 1 or len(blocks) > 1:
+                return False
+            if blocks and (blocks[0]["t"] not in ("Plain", "Para") or any(x.get("t") == "LineBreak" for x in blocks[0]["c"])):
+                return False
+    return True
+
+
+def _dokuwiki_table(node):
+    """ Blocks for a table in DokuWiki syntax: the caption (as a paragraph above the table) and a ```dokuwiki block """
+    attr, caption, colspecs, head, bodies, foot = node["c"]
+    head_rows, body_rows, foot_rows = _rows(node)
+    rows = [(row, True) for row in head_rows] + [(row, False) for row in body_rows + foot_rows]
+    columns = len(colspecs)
+    lines = []
+    rowspans = {}  # column -> number of rows below that are still covered by a rowspan
+    for row, is_head in rows:
+        cells = iter(row)
+        line = []
+        column = 0
+        while column < columns:
+            if rowspans.get(column):
+                rowspans[column] -= 1
+                line.append(("^" if is_head else "|") + " ::: ")
+                column += 1
+                continue
+            cell = next(cells, None)
+            if cell is None:
+                line.append(("^" if is_head else "|") + " ")
+                column += 1
+                continue
+            rowspan, colspan = cell[2], max(cell[3], 1)
+            marker = "^" if is_head else "|"
+            line.append("%s %s " % (marker, _dw_blocks(cell[4])))
+            for extra in range(1, colspan):
+                line.append(marker)  # an empty following cell spans the previous one
+            if rowspan > 1:
+                for c in range(column, column + colspan):
+                    rowspans[c] = rowspan - 1
+            column += colspan
+        # the closing separator; after a spanned cell it must follow directly ('| wide ||')
+        closing = "^" if is_head else "|"
+        text_line = "".join(line).rstrip()
+        lines.append(text_line + closing if line and line[-1] in ("^", "|") else text_line + " " + closing)
+    text = "\n".join(lines)
+    blocks = []
+    caption_blocks = caption[1]
+    if caption_blocks:
+        blocks.extend(_protect_blocks([{"t": "Para", "c": b["c"]} if b["t"] == "Plain" else b for b in caption_blocks]))
+    blocks.append(_fenced_code(["", ["dokuwiki"], []], text, keep_info=True))
+    return blocks
+
+
+def _dw_text(text):
+    """ Literal text in DokuWiki syntax (inside a ```dokuwiki block, no Markdown escaping) """
+    if DOKUWIKI_MARKUP.search(text) or DOKUWIKI_LINE_START.search(text):
+        return "<nowiki>%s</nowiki>" % text if "%%" in text else "%%%%%s%%%%" % text
+    return text
+
+
+def _dw_inlines(inlines):
+    parts = []
+    for node in inlines:
+        t, c = node.get("t"), node.get("c")
+        if t == "Str":
+            parts.append(_dw_text(c))
+        elif t in ("Space", "SoftBreak"):
+            parts.append(" ")
+        elif t == "LineBreak":
+            parts.append("\\\\ ")
+        elif t == "Emph":
+            parts.append("//%s//" % _dw_inlines(c))
+        elif t == "Strong":
+            parts.append("**%s**" % _dw_inlines(c))
+        elif t == "Underline":
+            parts.append("__%s__" % _dw_inlines(c))
+        elif t == "Strikeout":
+            parts.append("<del>%s</del>" % _dw_inlines(c))
+        elif t == "Superscript":
+            parts.append("<sup>%s</sup>" % _dw_inlines(c))
+        elif t == "Subscript":
+            parts.append("<sub>%s</sub>" % _dw_inlines(c))
+        elif t == "Code":
+            parts.append("''%%%%%s%%%%''" % c[1] if "%%" not in c[1] else "''<nowiki>%s</nowiki>''" % c[1])
+        elif t == "Link":
+            label = _dw_inlines(c[1]).replace("|", "/").replace("]]", "] ]")
+            parts.append("[[%s|%s]]" % (c[2][0], label) if label else "[[%s]]" % c[2][0])
+        elif t == "Image":
+            alt = _text(c[1])
+            parts.append("{{%s|%s}}" % (c[2][0], alt) if alt else "{{%s}}" % c[2][0])
+        elif t == "Note":
+            parts.append("((%s))" % _dw_blocks(c))
+        elif t == "Quoted":
+            quote = '"' if c[0]["t"] == "DoubleQuote" else "'"
+            parts.append(quote + _dw_inlines(c[1]) + quote)
+        elif t in ("Span", "Cite"):
+            parts.append(_dw_inlines(c[1] if t == "Span" else c[1]))
+        elif t == "Math":
+            parts.append(_dw_text(c[1]))
+        elif t == "RawInline" and c[0] == "html":
+            tag = c[1].strip().lower()
+            if tag in KEEP_HTML:
+                parts.append(tag)
+            elif tag in REPLACE_HTML:
+                parts.append(REPLACE_HTML[tag])
+            elif re.match(r"<br\s*/?>$", tag):
+                parts.append("\\\\ ")
+    return "".join(parts)
+
+
+def _dw_blocks(blocks):
+    """ Cell content in DokuWiki syntax; several blocks or list items become lines with forced line breaks """
+    lines = []
+    for block in blocks:
+        t, c = block.get("t"), block.get("c")
+        if t in ("Plain", "Para"):
+            lines.append(_dw_inlines(c))
+        elif t in ("BulletList", "OrderedList"):
+            items = c if t == "BulletList" else c[1]
+            for number, item in enumerate(items, 1):
+                lines.append(("- " if t == "BulletList" else "%d. " % number) + _dw_blocks(item))
+        elif t == "CodeBlock":
+            lines.append("''%%%%%s%%%%''" % c[1].replace("\n", " "))
+        elif t in ("BlockQuote", "Div"):
+            lines.append(_dw_blocks(c if t == "BlockQuote" else c[1]))
+        elif t == "Header":
+            lines.append("**%s**" % _dw_inlines(c[2]))
+        elif t == "Table":
+            lines.append("(nested table)")
+    return " \\\\ ".join(line.strip() for line in lines if line.strip())

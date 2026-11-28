@@ -1,0 +1,31 @@
+Simple table:
+
+| Name                         | Value |
+|------------------------------|-------|
+| %%a\|b%%                     | 1     |
+| [Zürich Café](:zuerich_cafe) | **2** |
+
+Merged cells and a caption:
+
+Opening hours
+
+```dokuwiki
+^ Day ^ Time ^^
+| Weekdays | 9:00 | 18:00 |
+| ::: | 10:00 | 16:00 |
+| Weekend | closed ||
+```
+
+Lists and images in cells:
+
+```dokuwiki
+^ Item ^ Picture ^
+| - first \\ - second | {{file:logo.png?20|Logo.png}} |
+```
+
+Without header:
+
+```dokuwiki
+| 1 | 2 |
+| 3 | %%__4__%% |
+```

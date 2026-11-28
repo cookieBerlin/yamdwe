@@ -1,0 +1,41 @@
+Simple table:
+
+{| class="wikitable"
+! Name !! Value
+|-
+| a|b || 1
+|-
+| [[Zürich Café]] || '''2'''
+|}
+
+Merged cells and a caption:
+
+{| class="wikitable"
+|+ Opening hours
+! Day !! colspan="2" | Time
+|-
+| rowspan="2" | Weekdays || 9:00 || 18:00
+|-
+| 10:00 || 16:00
+|-
+| Weekend || colspan="2" | closed
+|}
+
+Lists and images in cells:
+
+{|
+! Item !! Picture
+|-
+|
+* first
+* second
+| [[File:Logo.png|20px]]
+|}
+
+Without header:
+
+{|
+| 1 || 2
+|-
+| 3 || __4__
+|}
