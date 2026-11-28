@@ -1,8 +1,8 @@
 Notes:
 * As usual, it's a good idea to create a virtual environment (venv) to run this code in.
-* Simplemediawiki: pip install not good (python2), should instead use 
+* Simplemediawiki: pip install not good (python2), so the Python 3 version from
   https://github.com/iliana/python-simplemediawiki/blob/develop/simplemediawiki.py
-  (Included in this directory just in case; can be copied to venv_dir/lib/python_ver/site-packages/ )
+  is bundled as simplemediawiki.py in the main directory.
 * Helpers:
 ** When listing page titles to search for, need to use names with spaces rather than underscores
 ** Going through all pages does not list pages if they are within a category.

@@ -147,9 +147,7 @@ class MediaWiki(object):
             request = urllib2.Request(url, fixed)
         if self._http_user is not None:
             auth_str = '%s:%s' % (self._http_user, self._http_password)
-            if sys.version_info[0] == 3:
-                auth_str = bytearray(auth_str, 'utf-8')
-            base64string = base64.encodestring(auth_str).replace('\n', '')
+            base64string = base64.b64encode(auth_str.encode('utf-8')).decode('ascii')
             request.add_header("Authorization", "Basic %s" % base64string)
         request.add_header('Accept-encoding', 'gzip')
         response = self._opener.open(request)
