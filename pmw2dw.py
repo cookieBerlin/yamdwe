@@ -6,8 +6,9 @@ import json
 # All the arguments for running pmw2dy
 class pmw2dw_args():
 	#   Change these as necessary
-	# File containg one json object to use as replacements, key being old, value being new
-	template_replacements_filename: str = os.path.join('extras', 'test', 'template_conversion.json')
+	# File containg one json object to use as replacements, key being old, value being new.
+	# None means no template replacement (set with the --template_replacements option)
+	template_replacements_filename: str | None = None
 	# Keep mediawiki tables, if using a plugin in dokuwiki such as exttab3
 	keep_tables: bool = True
 	# What replacements will be made within the table string, since they won't be handled by the parser.
@@ -27,11 +28,10 @@ class pmw2dw_converter():
 		# For replacing template contents
 		self.template_replacements: dict[str, str] | None = None
 		if args.template_replacements_filename:
-			if os.path.isfile(args.template_replacements_filename):
-				with open(args.template_replacements_filename, mode='r', encoding="utf-8") as f:
-					self.template_replacements = json.load(f)
-			else:
-				print(f"WARNING: template replacements file '{args.template_replacements_filename}' not found, templates are not replaced")
+			if not os.path.isfile(args.template_replacements_filename):
+				raise RuntimeError(f"Template replacements file '{args.template_replacements_filename}' not found")
+			with open(args.template_replacements_filename, mode='r', encoding="utf-8") as f:
+				self.template_replacements = json.load(f)
 		# For keeping mediawiki-formtted tables
 		self.table_contents: list[str] | None = None
 		# For fixing ArticleLinks into ImageLinks or CategoryLinks

@@ -38,7 +38,7 @@ def main():
     #else:
     #    importer = mediawiki.Importer(args.mediawiki, args.http_user, args.http_pass, args.wiki_user, args.wiki_pass, args.verbose, args.query_delay)
     importer = mediawiki.Importer(args.mediawiki, args.http_user, args.http_pass, args.wiki_user, args.wiki_pass, args.verbose, args.query_delay)
-    exporter = dokuwiki.Exporter(args.dokuwiki)
+    exporter = dokuwiki.Exporter(args.dokuwiki, args.template_replacements)
 
     # Set the wikicontent's definition of File: and Image: prefixes (varies by language settings)
     canonical_file, aliases = importer.get_file_namespaces()
@@ -100,6 +100,7 @@ arguments.add_argument('--wiki_pass', help="Mediawiki login password (if --wiki_
 arguments.add_argument('-v', '--verbose',help="Print verbose progress and error messages", action="store_true")
 arguments.add_argument('--partial_pages', help="Read this file for the page data instead of getting all_pages from the mediawiki")
 arguments.add_argument('--partial_images', help="Read this file for the image data instead of getting all_images from the mediawiki")
+arguments.add_argument('--template_replacements', metavar='JSON_FILE', help="JSON file with one object mapping MediaWiki template strings to their replacements (default: templates are not replaced)")
 arguments.add_argument('--query_delay', default=0, type=float, help="Sleep this amount of seconds between queries to mediawiki")
 arguments.add_argument('mediawiki', metavar='MEDIAWIKI_API_URL', help="URL of mediawiki's api.php file (something like http://mysite/wiki/api.php)")
 arguments.add_argument('dokuwiki', metavar='DOKUWIKI_ROOT', help="Root path to an existing dokuwiki installation to add the Mediawiki pages to (can be a brand new install.)")

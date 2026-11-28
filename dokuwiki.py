@@ -14,7 +14,11 @@ import names
 from pmw2dw import pmw2dw_args, pmw2dw_converter
 
 class Exporter(object):
-    def __init__(self, rootpath):
+    def __init__(self, rootpath, template_replacements=None):
+        """
+        rootpath: root of the Dokuwiki installation
+        template_replacements: optional path to a JSON file mapping MediaWiki template strings to replacements
+        """
 
         # verify the dokuwiki rootpath exists
         self.root = rootpath
@@ -32,7 +36,9 @@ class Exporter(object):
         self.pages = os.path.join(self.data, "pages")
         for subdir in [ self.meta, self.attic, self.pages]:
             ensure_directory_exists(subdir)
-        self.pmw2dw_conv = pmw2dw_converter(pmw2dw_args)
+        conv_args = pmw2dw_args()
+        conv_args.template_replacements_filename = template_replacements
+        self.pmw2dw_conv = pmw2dw_converter(conv_args)
 
     def write_pages(self, pages):
         """

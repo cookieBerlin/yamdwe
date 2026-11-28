@@ -69,6 +69,16 @@ To start an export, you will need the URL of the mediawiki API (usually http://m
 
 If you need to log in to to your Mediawiki install (either with a Mediawiki username or via HTTP Basic Auth) then run `yamdwe.py -h` to view the command line options for authentication.
 
+### Template replacements
+
+MediaWiki templates (`{{...}}`) are not expanded. To replace template strings before conversion, pass a JSON file containing one object that maps each template string to its replacement:
+
+    yamdwe.py --template_replacements templates.json MEDIAWIKI_API_URL DOKUWIKI_ROOT_PATH
+
+Without the option no templates are replaced. If the given file does not exist, yamdwe stops with an error.
+
+### Running the export
+
 If installation goes well it should print the names of pages and images as it is exporting, and finally print "Done". This process can be slow, and can load up the Mediawiki server for large wikis.
 
 At the end yamdwe touches `conf/local.php` in the Dokuwiki installation so that Dokuwiki invalidates its page cache. If this fails, it prints the `touch` command to run by hand.

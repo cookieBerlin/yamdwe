@@ -136,6 +136,36 @@ class ExporterImagesTest(TempDirTestCase):
             self.assertEqual(f.read(), line)
 
 
+class TemplateReplacementsTest(TempDirTestCase):
+    PAGE = {"title": "T", "revisions": [
+        {"timestamp": "2020-01-01T10:00:00Z", "user": "Bob", "comment": "", "size": 1, "*": "before {{Old}} after"}]}
+
+    def export(self, **kwargs):
+        root = make_dokuwiki_root(self.tmp)
+        with mock.patch("builtins.print") as printed:
+            exporter = dokuwiki.Exporter(root, **kwargs)
+            exporter.write_pages([json.loads(json.dumps(self.PAGE))])
+        with open(os.path.join(root, "data", "pages", "t.txt"), encoding="utf-8") as f:
+            return f.read(), printed
+
+    def test_without_option_no_replacement_and_no_warning(self):
+        content, printed = self.export()
+        self.assertNotIn("NEW", content)
+        self.assertFalse(any("WARNING" in str(c) for c in printed.call_args_list))
+
+    def test_with_file(self):
+        path = os.path.join(self.tmp, "templates.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"{{Old}}": "NEW"}, f)
+        content, _ = self.export(template_replacements=path)
+        self.assertIn("before NEW after", content)
+
+    def test_missing_file_is_an_error(self):
+        with self.assertRaises(RuntimeError) as ctx:
+            self.export(template_replacements=os.path.join(self.tmp, "missing.json"))
+        self.assertIn("missing.json", str(ctx.exception))
+
+
 class InvalidateCacheTest(TempDirTestCase):
     def test_touches_local_php(self):
         root = make_dokuwiki_root(self.tmp)
