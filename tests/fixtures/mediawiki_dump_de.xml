@@ -12,6 +12,7 @@
       <namespace key="2" case="first-letter">Benutzer</namespace>
       <namespace key="3" case="first-letter">Benutzer Diskussion</namespace>
       <namespace key="6" case="first-letter">Datei</namespace>
+      <namespace key="10" case="first-letter">Vorlage</namespace>
       <namespace key="14" case="first-letter">Kategorie</namespace>
     </namespaces>
   </siteinfo>

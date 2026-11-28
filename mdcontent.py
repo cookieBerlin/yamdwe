@@ -245,10 +245,18 @@ def _fenced_code(attr, code, keep_info=False):
     return RawBlock("markdown", "%s%s\n%s\n%s" % (fence, info, code, fence))
 
 
+LIST_BLOCKS = ("BulletList", "OrderedList")
+# DokuWiki merges directly following lists, and the nesting of the second one gets lost;
+# an empty <nowiki></nowiki> between them ends the first list and renders nothing
+LIST_SEPARATOR = "<nowiki></nowiki>"
+
+
 def _protect_blocks(blocks):
     out = []
     for node in blocks:
         t, c = node.get("t"), node.get("c")
+        if t in LIST_BLOCKS and out and out[-1].get("t") in LIST_BLOCKS:
+            out.append(RawBlock("markdown", LIST_SEPARATOR))
         if t in ("Para", "Plain"):
             node = {"t": t, "c": _protect_inlines(c, at_line_start=True)}
         elif t == "Header":

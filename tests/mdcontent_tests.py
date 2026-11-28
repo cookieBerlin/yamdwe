@@ -136,6 +136,15 @@ class DokuwikiSyntaxProtectionTest(unittest.TestCase):
         self.assertIn(r"%%\_\_z\_\_%%", out)
 
 
+class ListTest(unittest.TestCase):
+    def test_separator_between_lists(self):
+        out = convert("* a\n# one\n## nested")
+        self.assertEqual(out.strip(), "- a\n\n<nowiki></nowiki>\n\n1.  one\n    1.  nested")
+
+    def test_no_separator_inside_one_list(self):
+        self.assertNotIn("nowiki", convert("* a\n** b\n* c"))
+
+
 class TableTest(unittest.TestCase):
     def test_simple_table_is_gfm(self):
         out = convert("{|\n! A !! B\n|-\n| 1 || 2\n|}")

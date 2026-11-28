@@ -116,6 +116,7 @@ By default the pages are written in Dokuwiki syntax. With `--format markdown` ev
 * If the plugin's `force_commonmark` setting is off, add `--markdown_marker`: every revision then starts with `<!DOCTYPE markdown>`.
 * The commonmark plugin converts Markdown to Dokuwiki syntax and lets Dokuwiki render it, so text that looks like Dokuwiki markup (`__x__`, `[[x]]`, `a//b`, `|`, `^` …) would be interpreted. yamdwe wraps such text in `%%…%%` (or `<nowiki>` if it contains `%%`), keeps headings and link labels unwrapped, writes all code blocks fenced (indented ones would be parsed as Dokuwiki syntax), turns `<s>`/`<strike>` into `<del>`, keeps `<sub>`, `<sup>`, `<del>`, drops other HTML tags (their text stays) and writes definition lists as a bold term followed by the definition. Dokuwiki's typography (e.g. `->` becomes an arrow) and smileys still apply.
 * Simple tables (one header row, no merged cells, one line of text per cell) become Markdown tables. All other tables (merged cells, no header row, lists or several paragraphs in a cell) are written in Dokuwiki table syntax inside a ```` ```dokuwiki ```` block, which the plugin passes to Dokuwiki unchanged: `colspan` as empty following cells (`| wide ||`), `rowspan` as `:::`, lists in cells as lines with forced line breaks, the caption as a paragraph above the table. Header cells inside body rows (`! x` after the first row) become normal cells, because Pandoc does not keep them.
+* Dokuwiki merges directly following lists (the nesting of the second one gets lost), so yamdwe puts an empty `<nowiki></nowiki>` between them, which renders nothing.
 * Template replacements and `--link_mapping` work as in the Dokuwiki output; the other Dokuwiki specific rewrites (kept tables, `**`/`//`, `<BR>`) are not used.
 * yamdwe uses the Pandoc binary bundled with `pypandoc_binary`, not a system Pandoc, so the result does not depend on the installed Pandoc version (3.1 or newer is required).
 
@@ -128,6 +129,14 @@ MediaWiki templates (`{{...}}`) are not expanded. To replace template strings be
     yamdwe.py --template_replacements templates.json MEDIAWIKI_API_URL DOKUWIKI_ROOT_PATH
 
 Without the option no templates are replaced. If the given file does not exist, yamdwe stops with an error.
+
+To find out which templates a wiki uses, run yamdwe with `--list_templates` first. It does not export anything: it prints every template with the number of pages (current revision) and revisions using it, and writes every distinct template call of all revisions to a JSON file in the format of `--template_replacements`. Each value is initially the call itself, so the file changes nothing until you edit it; replace a value with the wanted text, or with `""` to remove the call:
+
+    yamdwe.py --list_templates templates.json dump.xml DOKUWIKI_ROOT_PATH
+    # edit templates.json
+    yamdwe.py --template_replacements templates.json --format markdown dump.xml DOKUWIKI_ROOT_PATH
+
+Parser functions (`{{#if:…}}`), magic words (`{{PAGENAME}}`) and template parameters (`{{{1}}}`) are not listed; the template namespace prefix is recognized in any wiki language (e.g. German `{{Vorlage:Hinweis}}`).
 
 ### Wikis in other languages
 

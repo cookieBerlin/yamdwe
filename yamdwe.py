@@ -12,7 +12,7 @@ Copyright (C) 2014 Angus Gratton
 Licensed under New BSD License as described in the file LICENSE.
 """
 import argparse, sys, getpass, datetime, json
-import mediawiki, mediawiki_dump, mediawiki_images, dokuwiki, wikicontent
+import mediawiki, mediawiki_dump, mediawiki_images, mediawiki_templates, dokuwiki, wikicontent
 
 def main():
     # the wikicontent code (that uses visitor module) tends to recurse quite deeply for complex pages
@@ -37,6 +37,12 @@ def main():
         if not args.mediawiki.endswith("api.php"):
             print("WARNING: Mediawiki URL does not end in 'api.php'... This has to be the URL of the Mediawiki API, not just the wiki. If you can't export anything, try adding '/api.php' to the wiki URL.")
         importer = mediawiki.Importer(args.mediawiki, args.http_user, args.http_pass, args.wiki_user, args.wiki_pass, args.verbose, args.query_delay)
+    if args.list_templates:
+        # only the template inventory, no export
+        pages = read_pages(importer, args)
+        mediawiki_templates.write_inventory(pages, args.list_templates, importer.get_namespace_map())
+        return
+
     exporter = dokuwiki.Exporter(args.dokuwiki, args.template_replacements, parse_link_mappings(args.link_mapping), args.mark_last_revision, args.namespace, args.deaccent,
                                 args.format, args.markdown_marker, importer.get_namespace_map(), args.namespace_names)
 
@@ -46,12 +52,7 @@ def main():
     wikicontent.set_file_namespaces(canonical_file, aliases)
 
     # Read all (wanted) pages and page revisions
-    if args.partial_pages:
-        with open(args.partial_pages, mode='r', encoding="utf-8") as f:
-            partial_pages_info = json.load(f)
-            pages = importer.get_partial_pages(partial_pages_info)
-    else:
-        pages = importer.get_all_pages()
+    pages = read_pages(importer, args)
     print("Found %d pages to export..." % len(pages))
 
     mainpage = importer.get_main_pagetitle()
@@ -88,6 +89,13 @@ def main():
     exporter.invalidate_cache()
 
     print("Done.")
+
+def read_pages(importer, args):
+    """ All pages, or only the ones listed in the --partial_pages file """
+    if args.partial_pages:
+        with open(args.partial_pages, mode='r', encoding="utf-8") as f:
+            return importer.get_partial_pages(json.load(f))
+    return importer.get_all_pages()
 
 def add_export_note(pages, mainpage):
     """ Add a new latest revision by user 'yamdwe' with an "exported by yamdwe" note to the main page """
@@ -132,6 +140,7 @@ arguments.add_argument('-v', '--verbose',help="Print verbose progress and error 
 arguments.add_argument('--partial_pages', help="Read this file for the page data instead of getting all_pages from the mediawiki")
 arguments.add_argument('--images_dir', metavar='DIR', help="Copy images with all their old versions from a copy of MediaWiki's images/ directory instead of downloading the current versions (keep file modification times when copying it, e.g. rsync -a)")
 arguments.add_argument('--partial_images', help="Read this file for the image data instead of getting all_images from the mediawiki")
+arguments.add_argument('--list_templates', metavar='JSON_FILE', help="Do not export: list the templates used in the pages (with the number of pages and revisions) and write every distinct template call to JSON_FILE, as a skeleton for --template_replacements")
 arguments.add_argument('--template_replacements', metavar='JSON_FILE', help="JSON file with one object mapping MediaWiki template strings to their replacements (default: templates are not replaced)")
 arguments.add_argument('--link_mapping', metavar='LOCAL=CANONICAL', action='append', help="Rename an extra localized link prefix to its canonical name before conversion, e.g. the German alias Bild=File (can be given several times). The wiki's own localized file, media and category prefixes are rewritten automatically")
 arguments.add_argument('--add_export_note', action="store_true", help="Add an extra revision by user 'yamdwe' to the main page with a note about the export (default: history is left unchanged)")

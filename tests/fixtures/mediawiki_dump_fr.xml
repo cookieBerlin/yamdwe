@@ -12,6 +12,7 @@
       <namespace key="2" case="first-letter">Utilisateur</namespace>
       <namespace key="3" case="first-letter">Discussion utilisateur</namespace>
       <namespace key="6" case="first-letter">Fichier</namespace>
+      <namespace key="10" case="first-letter">Modèle</namespace>
       <namespace key="14" case="first-letter">Catégorie</namespace>
     </namespaces>
   </siteinfo>
