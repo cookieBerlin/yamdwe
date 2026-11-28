@@ -185,6 +185,12 @@ class DumpImporter(object):
                 aliases.append(name)
         return file_ns, aliases
 
+    def get_namespace_map(self):
+        """ mediawiki_namespaces.NamespaceMap with the localized names of this wiki (a dump has no aliases) """
+        import mediawiki_namespaces
+        self._read()
+        return mediawiki_namespaces.NamespaceMap.from_dump(self.siteinfo["namespaces"])
+
     def get_all_images(self):
         """ An XML dump does not contain the image files; use --partial_images to export images """
         return []

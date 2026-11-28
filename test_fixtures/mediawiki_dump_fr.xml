@@ -1,0 +1,44 @@
+<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/" version="0.11" xml:lang="fr">
+  <!-- Handwritten test dump of a wiki in language 'fr': localized namespace names, English page text -->
+  <siteinfo>
+    <sitename>Testwiki</sitename>
+    <base>https://wiki.example.org/index.php/Accueil</base>
+    <generator>MediaWiki 1.39.5</generator>
+    <case>first-letter</case>
+    <namespaces>
+      <namespace key="-2" case="first-letter">Média</namespace>
+      <namespace key="-1" case="first-letter">Spécial</namespace>
+      <namespace key="0" case="first-letter" />
+      <namespace key="2" case="first-letter">Utilisateur</namespace>
+      <namespace key="3" case="first-letter">Discussion utilisateur</namespace>
+      <namespace key="6" case="first-letter">Fichier</namespace>
+      <namespace key="14" case="first-letter">Catégorie</namespace>
+    </namespaces>
+  </siteinfo>
+  <page>
+    <title>Accueil</title>
+    <ns>0</ns>
+    <id>1</id>
+    <revision>
+      <id>10</id>
+      <timestamp>2020-01-01T10:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment>First version</comment>
+      <text xml:space="preserve">Welcome! [[Fichier:Logo.png|100px|Logo]] [[Média:Plan.pdf|Plan]] [[Utilisateur:Alice|Alice]] [[Discussion_utilisateur:Alice|talk]] [[:Fichier:Logo.png|logo file]]
+
+[[Catégorie:Test]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Utilisateur:Alice</title>
+    <ns>2</ns>
+    <id>2</id>
+    <revision>
+      <id>20</id>
+      <timestamp>2020-01-02T10:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment>About me</comment>
+      <text xml:space="preserve">Hello, back to the [[Accueil|main page]].</text>
+    </revision>
+  </page>
+</mediawiki>

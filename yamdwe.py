@@ -38,7 +38,7 @@ def main():
             print("WARNING: Mediawiki URL does not end in 'api.php'... This has to be the URL of the Mediawiki API, not just the wiki. If you can't export anything, try adding '/api.php' to the wiki URL.")
         importer = mediawiki.Importer(args.mediawiki, args.http_user, args.http_pass, args.wiki_user, args.wiki_pass, args.verbose, args.query_delay)
     exporter = dokuwiki.Exporter(args.dokuwiki, args.template_replacements, parse_link_mappings(args.link_mapping), args.mark_last_revision, args.namespace, args.deaccent,
-                                args.format, args.markdown_marker)
+                                args.format, args.markdown_marker, importer.get_namespace_map(), args.namespace_names)
 
     # Set the wikicontent's definition of File: and Image: prefixes (varies by language settings)
     canonical_file, aliases = importer.get_file_namespaces()
@@ -133,12 +133,13 @@ arguments.add_argument('--partial_pages', help="Read this file for the page data
 arguments.add_argument('--images_dir', metavar='DIR', help="Copy images with all their old versions from a copy of MediaWiki's images/ directory instead of downloading the current versions (keep file modification times when copying it, e.g. rsync -a)")
 arguments.add_argument('--partial_images', help="Read this file for the image data instead of getting all_images from the mediawiki")
 arguments.add_argument('--template_replacements', metavar='JSON_FILE', help="JSON file with one object mapping MediaWiki template strings to their replacements (default: templates are not replaced)")
-arguments.add_argument('--link_mapping', metavar='LOCAL=CANONICAL', action='append', help="Rename a localized link prefix to its canonical name before conversion, e.g. Datei=File, Bild=Image, Kategorie=Category (can be given several times)")
+arguments.add_argument('--link_mapping', metavar='LOCAL=CANONICAL', action='append', help="Rename an extra localized link prefix to its canonical name before conversion, e.g. the German alias Bild=File (can be given several times). The wiki's own localized file, media and category prefixes are rewritten automatically")
 arguments.add_argument('--add_export_note', action="store_true", help="Add an extra revision by user 'yamdwe' to the main page with a note about the export (default: history is left unchanged)")
 arguments.add_argument('--mark_last_revision', action="store_true", help="Append '%s' to the comment of each page's current revision (default: comments are left unchanged)" % dokuwiki.LAST_REVISION_MARK.strip())
 arguments.add_argument('--namespace', metavar='NAMESPACE', help="Put all pages, media and internal links under this Dokuwiki namespace, e.g. 'intern' (default: root namespace)")
 arguments.add_argument('--format', choices=dokuwiki.OUTPUT_FORMATS, default="dokuwiki", help="Output syntax of the pages: 'dokuwiki' (default) or 'markdown' for the Dokuwiki commonmark plugin (https://github.com/clockoon/dokuwiki-plugin-commonmark). The markdowku and mdpage plugins are not supported (markdowku crashes on current Dokuwiki, mdpage is abandoned).")
 arguments.add_argument('--markdown_marker', action="store_true", help="With --format markdown: start every revision with '<!DOCTYPE markdown>'. Needed if the commonmark plugin's force_commonmark setting is off (default: no marker)")
+arguments.add_argument('--namespace_names', choices=["localized", "canonical"], default="localized", help="How pages in MediaWiki namespaces are named: 'localized' as in the wiki (e.g. 'benutzer:alice', default) or 'canonical' English names ('user:alice'). Links follow the same setting; media always go to the 'file' namespace")
 arguments.add_argument('--keep_main_page_name', action="store_true", help="Keep the converted name of the MediaWiki main page (default: it becomes the start page of the target namespace, e.g. 'intern:start', and links to it are rewritten)")
 arguments.add_argument('--deaccent', type=int, choices=[0, 1, 2], help="Override Dokuwiki's 'deaccent' setting for page names: 0 keep accents, 1 replace them (ü -> ue), 2 romanize (default: read from the Dokuwiki configuration)")
 arguments.add_argument('--dump_namespaces', metavar='NUMBERS', default="0", help="With an XML dump: comma separated MediaWiki namespace numbers to import (default: 0, the main namespace, like the API export)")

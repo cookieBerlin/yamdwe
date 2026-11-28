@@ -157,8 +157,8 @@ def convert(url, context, trailing_newline):
 @visitor.when(ImageLink)
 def convert(link, context, trailing_newline):
     suffix = ""
-    if link.width is not None:
-        if link.height is None:
+    if link.width:
+        if not link.height:  # mwlib uses 0 for "no height"
             suffix = "?%s" % link.width
         else:
             suffix = "?%sx%s" % (link.width, link.height)
@@ -194,12 +194,20 @@ def convert(link, context, trailing_newline):
         filename = context["namespace_prefix"] + dokuwiki.make_dokuwiki_pagename(canonicalise_file_namespace(link.target))
         caption = convert_children(link, context).strip()
         if len(caption) > 0:
-            return u"{{%s%s}}" % (filename, caption)
+            return u"{{%s|%s}}" % (filename, caption)
         else:
             return u"{{%s}}" % filename
 
-    print("WARNING: Ignoring namespace link to " + link.target)
-    return convert_children(link, context)
+    # links into other namespaces ([[User:Alice]], localized [[Benutzer:Alice]]) are page links,
+    # except special pages, which do not exist in Dokuwiki
+    if dokuwiki.namespace_number(link.target) == -1:
+        print("WARNING: Ignoring link to special page " + link.target)
+        return convert_children(link, context)
+    text = convert_children(link, context).strip(" ")
+    pagename = convert_internal_link(link.target, context)
+    if len(text):
+        return u"[[%s|%s]]" % (pagename, text)
+    return u"[[%s]]" % pagename
 
 
 @visitor.when(ItemList)

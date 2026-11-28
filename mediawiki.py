@@ -163,6 +163,12 @@ class Importer(object):
                 aliases_result.append(alias['*'])
         return file_namespace['*'], aliases_result
 
+    def get_namespace_map(self):
+        """ mediawiki_namespaces.NamespaceMap with the localized names and aliases of this wiki """
+        import mediawiki_namespaces
+        query = { 'action' : 'query', 'meta' : 'siteinfo', 'siprop' : 'namespaces|namespacealiases' }
+        return mediawiki_namespaces.NamespaceMap.from_api(self.mw.call(query)['query'])
+
     def get_main_pagetitle(self):
         """
         Return the title of the main Mediawiki page

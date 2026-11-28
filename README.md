@@ -56,6 +56,7 @@ To run the tests:
     .venv/bin/python -m unittest mediawiki_dump_tests
     .venv/bin/python -m unittest mediawiki_images_tests
     .venv/bin/python -m unittest mdcontent_tests
+    .venv/bin/python -m unittest multilingual_tests
 
 `names_tests` also compares the page name cleaning with Dokuwiki's own PHP code if PHP is installed and `DOKUWIKI_SRC` points to an unpacked Dokuwiki release; otherwise that test is skipped:
 
@@ -130,13 +131,19 @@ MediaWiki templates (`{{...}}`) are not expanded. To replace template strings be
 
 Without the option no templates are replaced. If the given file does not exist, yamdwe stops with an error.
 
-### Localized link prefixes
+### Wikis in other languages
 
-In a MediaWiki that is not in English, links to files, images and categories use localized prefixes (e.g. `[[Datei:...]]` in German). Map them to the canonical English prefixes so they are converted as image or category links instead of page links. `--link_mapping LOCAL=CANONICAL` can be given several times:
+yamdwe reads the namespace names of the source wiki (from the API including aliases, or from the XML dump's `<siteinfo>`) and handles them in any wiki language:
 
-    yamdwe.py --link_mapping Datei=File --link_mapping Bild=Image --link_mapping Kategorie=Category MEDIAWIKI_API_URL DOKUWIKI_ROOT_PATH
+* Localized file, media and category prefixes (e.g. German `[[Datei:Logo.png]]`, French `[[Catégorie:Test]]`) are rewritten to the canonical English prefixes before conversion, so they are converted as images, media links and categories. Names are case-insensitive, and spaces and underscores are the same.
+* Pages in MediaWiki namespaces (with `--dump_namespaces`, e.g. `User:Alice` / German `Benutzer:Alice`) keep the wiki's localized namespace name (`benutzer:alice`) by default. `--namespace_names canonical` uses the English names instead (`user:alice`). Links to these pages follow the same setting. Media always go to the `file` namespace.
+* Links to special pages (`Special:`, localized e.g. `Spezial:`) are kept as plain text.
 
-There are no default mappings. Only the prefix right after `[[` is replaced, case-insensitively like in MediaWiki, so several links on one line and links like `[[:Kategorie:Foo]]` (a link to the category page) are converted too.
+An XML dump contains the localized namespace names but not their aliases (e.g. German `Bild` for `Datei`). Add such aliases with `--link_mapping LOCAL=CANONICAL` (can be given several times):
+
+    yamdwe.py --link_mapping Bild=File dump.xml DOKUWIKI_ROOT_PATH
+
+Only the prefix right after `[[` is replaced, case-insensitively like in MediaWiki, so several links on one line and links like `[[:Kategorie:Foo]]` (a link to the category page) are converted too. Your mappings win over the ones read from the wiki.
 
 ### Changes to the imported history
 

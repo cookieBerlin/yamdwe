@@ -40,7 +40,9 @@ class pmw2dw_converter():
 		for in_txt, out_txt in args.link_mappings.items():
 			# Only the prefix right after '[[' is replaced (also '[[:Prefix:...]]', which links to e.g. a category
 			# page instead of categorizing). MediaWiki namespace names are case-insensitive.
-			regex_pattern: re.Pattern = re.compile(r"\[\[(\s*:?\s*)" + re.escape(in_txt) + r"\s*:", re.IGNORECASE)
+			# spaces and underscores are the same in MediaWiki names ('Benutzer_Diskussion' = 'Benutzer Diskussion')
+			name_pattern: str = "[ _]+".join(re.escape(part) for part in re.split(r"[ _]+", in_txt.strip()))
+			regex_pattern: re.Pattern = re.compile(r"\[\[(\s*:?\s*)" + name_pattern + r"\s*:", re.IGNORECASE)
 			replacement: str = "[[" + r"\1" + out_txt.replace("\\", "\\\\") + ":"
 			self.link_maps.append( (regex_pattern, replacement) )
 		# For use of our methods

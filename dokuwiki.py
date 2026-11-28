@@ -11,11 +11,12 @@ from requests.auth import HTTPBasicAuth
 import wikicontent, mdcontent
 import simplemediawiki
 import names
+import mediawiki_namespaces
 from pmw2dw import pmw2dw_args, pmw2dw_converter
 
 class Exporter(object):
     def __init__(self, rootpath, template_replacements=None, link_mappings=None, mark_last_revision=False, namespace=None, deaccent=None,
-                 output_format="dokuwiki", markdown_marker=False):
+                 output_format="dokuwiki", markdown_marker=False, namespace_map=None, namespace_names="localized"):
         """
         rootpath: root of the Dokuwiki installation
         template_replacements: optional path to a JSON file mapping MediaWiki template strings to replacements
@@ -26,7 +27,14 @@ class Exporter(object):
         output_format: "dokuwiki" (Dokuwiki syntax via mwlib) or "markdown" (for the Dokuwiki commonmark plugin, via Pandoc)
         markdown_marker: with "markdown", start every revision with '<!DOCTYPE markdown>' (needed if the commonmark
                          plugin's force_commonmark setting is off)
+        namespace_map: mediawiki_namespaces.NamespaceMap of the source wiki. Its localized file, media and category
+                       link prefixes are rewritten to the canonical ones before conversion (link_mappings win).
+        namespace_names: "localized" or "canonical" names for pages in MediaWiki namespaces ('benutzer:alice' or
+                         'user:alice'); links follow the same setting. Media always go to the 'file' namespace.
         """
+        set_namespaces(namespace_map, namespace_names)
+        if namespace_map is not None:
+            link_mappings = dict(namespace_map.link_mappings(), **(link_mappings or {}))
         if output_format not in OUTPUT_FORMATS:
             raise RuntimeError("Unknown output format '%s' (supported: %s)" % (output_format, ", ".join(OUTPUT_FORMATS)))
         self.mark_last_revision = mark_last_revision
@@ -336,6 +344,26 @@ def ensure_directory_exists(path):
     if not os.path.isdir(path):
         os.makedirs(path)
 
+# MediaWiki namespaces of the source wiki (see set_namespaces); None means titles are used as they are
+_namespace_map = None
+_namespace_names = "localized"
+
+
+def set_namespaces(namespace_map, namespace_names="localized"):
+    """ Set how MediaWiki namespace prefixes in page titles and links are written (see make_dokuwiki_pagename) """
+    global _namespace_map, _namespace_names
+    if namespace_names not in mediawiki_namespaces.NAMES_MODES:
+        raise RuntimeError("Unknown namespace names mode '%s' (supported: %s)" % (namespace_names, ", ".join(mediawiki_namespaces.NAMES_MODES)))
+    _namespace_map = namespace_map
+    _namespace_names = namespace_names
+
+
+def namespace_number(mediawiki_name):
+    """ MediaWiki namespace number of a title or link target ('Spezial:Suche' -> -1), 0 for the main namespace """
+    namespace_map = _namespace_map or mediawiki_namespaces.NamespaceMap()
+    return namespace_map.split(mediawiki_name.lstrip(":"))[0]
+
+
 def make_namespace_prefix(namespace):
     """
     Return the cleaned id prefix for a target namespace, e.g. "intern" -> "intern:", "Intern/Old" -> "intern:old:".
@@ -356,7 +384,11 @@ def make_dokuwiki_pagename(mediawiki_name):
     Subpages ('/') and namespaces (':') both become Dokuwiki namespaces. The result is cleaned
     with Dokuwiki's own cleanID() rules (see names.py), which also lowercases it, removes leading
     and trailing ':', '_', '.', '-' and collapses separators. An empty result is possible.
+
+    A MediaWiki namespace prefix ('Benutzer:Alice') is written localized or canonical, see set_namespaces.
     """
+    if _namespace_map is not None:
+        mediawiki_name = _namespace_map.title(mediawiki_name, _namespace_names)
     return names.clean_id(mediawiki_name.replace("/", ":"))
 
 def make_dokuwiki_heading_id(mw_heading_name):
