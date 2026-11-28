@@ -14,14 +14,16 @@ import names
 from pmw2dw import pmw2dw_args, pmw2dw_converter
 
 class Exporter(object):
-    def __init__(self, rootpath, template_replacements=None, link_mappings=None, mark_last_revision=False):
+    def __init__(self, rootpath, template_replacements=None, link_mappings=None, mark_last_revision=False, namespace=None):
         """
         rootpath: root of the Dokuwiki installation
         template_replacements: optional path to a JSON file mapping MediaWiki template strings to replacements
         link_mappings: optional dict mapping localized link prefixes to canonical ones, e.g. {"Datei": "File"}
         mark_last_revision: append " + move from mediawiki to dokuwiki" to the comment of each page's current revision
+        namespace: optional Dokuwiki namespace (e.g. "intern") that all pages, media and links are put under
         """
         self.mark_last_revision = mark_last_revision
+        self.ns_prefix = make_namespace_prefix(namespace)
 
         # verify the dokuwiki rootpath exists
         self.root = rootpath
@@ -60,10 +62,10 @@ class Exporter(object):
         Images are all written to the file_namespace specified (file: by default), to match mediawiki.
         """
         auth=None if http_user is None else HTTPBasicAuth(http_user, http_pass)
-        file_namespace = file_namespace.lower()
-        filedir = os.path.join(self.data, "media", file_namespace)
+        file_namespace = self.ns_prefix + file_namespace.lower()
+        filedir = os.path.join(self.data, "media", *file_namespace.split(":"))
         ensure_directory_exists(filedir)
-        filemeta = os.path.join(self.data, "media_meta", file_namespace)
+        filemeta = os.path.join(self.data, "media_meta", *file_namespace.split(":"))
         ensure_directory_exists(filemeta)
         for image in images:
             # download the image from the Mediawiki server
@@ -90,7 +92,7 @@ class Exporter(object):
         print("Converting %d revisions of page '%s'..." %
               (len(page["revisions"]), page['title']))
         # Sanitise the mediawiki pagename to something matching the dokuwiki pagename convention
-        full_title = make_dokuwiki_pagename(page['title'])
+        full_title = self.ns_prefix + make_dokuwiki_pagename(page['title'])
 
         # Mediawiki pagenames can contain namespace :s, convert these to dokuwiki / paths on the filesystem (becoming : namespaces in dokuwiki)
         subdir, pagename = os.path.split(full_title.replace(':','/'))
@@ -119,7 +121,7 @@ class Exporter(object):
             timestamp = get_timestamp(revision)
             content = self.pmw2dw_conv.pre_process(revision["*"], page['title'] + "/" + str(timestamp))
             if content:  # mwlib uparser throws error if no content
-                content = wikicontent.convert_pagecontent(full_title, content)
+                content = wikicontent.convert_pagecontent(full_title, content, self.ns_prefix)
             else:
                 print(f"{page['title']} had no content, skipping!")
             content = self.pmw2dw_conv.post_process(content)
@@ -220,6 +222,19 @@ def get_timestamp(node):
 def ensure_directory_exists(path):
     if not os.path.isdir(path):
         os.makedirs(path)
+
+def make_namespace_prefix(namespace):
+    """
+    Return the cleaned id prefix for a target namespace, e.g. "intern" -> "intern:", "Intern/Old" -> "intern:old:".
+    None or "" means no prefix.
+    """
+    if not namespace:
+        return ""
+    parts = [names.clean_id(part.strip()).strip("_") for part in re.split(r"[:/]", namespace)]
+    parts = [part for part in parts if part]
+    if not parts:
+        raise RuntimeError("Invalid namespace '%s'" % namespace)
+    return ":".join(parts) + ":"
 
 def make_dokuwiki_pagename(mediawiki_name):
     """

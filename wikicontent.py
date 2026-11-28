@@ -41,10 +41,12 @@ def canonicalise_file_namespace(target):
     """
     return re.sub(mw_file_namespace_aliases, dw_file_namespace, target)
 
-def convert_pagecontent(title, content):
+def convert_pagecontent(title, content, namespace_prefix=""):
     """
     Convert a string in Mediawiki content format to a string in
     Dokuwiki content format.
+
+    namespace_prefix (e.g. "intern:") is put in front of all internal page and file links.
     """
 
     # this is a hack for mwlib discarding the content of <nowiki> tags
@@ -65,6 +67,7 @@ def convert_pagecontent(title, content):
     context = {}
     context["list_stack"] = []
     context["nowiki_plaintext"] = nowiki_plaintext # hacky way of attaching to child nodes
+    context["namespace_prefix"] = namespace_prefix
     result = convert(root, context, False)
 
     # mwlib doesn't parse NOTOC, so check for it manually
@@ -166,13 +169,13 @@ def convert(link, context, trailing_newline):
     prealign = " " if link.align in [ "center", "right" ] else ""
     postalign = " " if link.align in [ "center", "left" ] else ""
     target = canonicalise_file_namespace(link.target)
-    target = convert_internal_link(target)
+    target = convert_internal_link(target, context)
     return "{{%s%s%s%s}}" % (prealign, target, suffix, postalign)
 
 @visitor.when(ArticleLink)
 def convert(link, context, trailing_newline):
     text = convert_children(link, context).strip(" ")
-    pagename = convert_internal_link(link.target)
+    pagename = convert_internal_link(link.target, context)
     if len(text):
         return u"[[%s|%s]]" % (pagename, text)
     else:
@@ -186,7 +189,7 @@ def convert(link, context, trailing_newline):
 @visitor.when(NamespaceLink)
 def convert(link, context, trailing_newline):
     if is_file_namespace(link.target): # is a link to a file or image
-        filename = dokuwiki.make_dokuwiki_pagename(canonicalise_file_namespace(link.target))
+        filename = context["namespace_prefix"] + dokuwiki.make_dokuwiki_pagename(canonicalise_file_namespace(link.target))
         caption = convert_children(link, context).strip()
         if len(caption) > 0:
             return u"{{%s%s}}" % (filename, caption)
@@ -293,11 +296,12 @@ def convert(node, context, trailing_newline):
         print("WARNING: Unsupported node type: %s" % (node.__class__))
     return convert_children(node, context)
 
-def convert_internal_link(mw_target):
+def convert_internal_link(mw_target, context):
     """
     Convert an internal Mediawiki link, with or without an anchor # in the middle.
 
     Same as converting a plain pagename, only we want to preserve any #s in the target text.
+    Links to other pages get the target namespace prefix; anchor-only links (#section) stay on the current page.
     """
     if "#" in mw_target:
         page,anchor = mw_target.split("#",1)
@@ -305,7 +309,7 @@ def convert_internal_link(mw_target):
         page = mw_target
         anchor = None
     if len(page):
-        page = dokuwiki.make_dokuwiki_pagename(page)
+        page = context["namespace_prefix"] + dokuwiki.make_dokuwiki_pagename(page)
     if anchor is not None:
         page = page + "#" + dokuwiki.make_dokuwiki_heading_id(anchor)
     return page

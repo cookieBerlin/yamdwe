@@ -274,6 +274,50 @@ class HistoryOptionsTest(TempDirTestCase):
         self.assertEqual([(l[4], l[5]) for l in lines], [("alice", "first"), ("bob", "latest")])
 
 
+class NamespaceTest(TempDirTestCase):
+    def setUp(self):
+        super().setUp()
+        self.root = make_dokuwiki_root(self.tmp)
+        self.exporter = dokuwiki.Exporter(self.root, namespace="intern")
+
+    def test_prefix(self):
+        self.assertEqual(dokuwiki.make_namespace_prefix(None), "")
+        self.assertEqual(dokuwiki.make_namespace_prefix(""), "")
+        self.assertEqual(dokuwiki.make_namespace_prefix("intern"), "intern:")
+        self.assertEqual(dokuwiki.make_namespace_prefix(" Intern/Old Wiki: "), "intern:old_wiki:")
+        with self.assertRaises(RuntimeError):
+            dokuwiki.make_namespace_prefix(":/")
+
+    def test_pages_links_and_changes(self):
+        page = {"title": "Projects/Foo", "revisions": [{"timestamp": "2020-01-01T10:00:00Z", "user": "A",
+                "comment": "", "size": 1,
+                "*": "See [[Main Page]], [[Other/Page#Some Section|other]], [[#Local]] and [[File:Logo.png]]."}]}
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.exporter.write_pages([page])
+        with open(os.path.join(self.root, "data", "pages", "intern", "projects", "foo.txt"), encoding="utf-8") as f:
+            content = f.read()
+        self.assertIn("[[intern:main_page]]", content)
+        self.assertIn("[[intern:other:page#Some_Section|other]]", content)
+        self.assertIn("[[#Local]]", content)
+        self.assertIn("{{intern:file:logo.png}}", content)
+        self.assertTrue(os.path.exists(os.path.join(self.root, "data", "attic", "intern", "projects")))
+        with open(os.path.join(self.root, "data", "meta", "_dokuwiki.changes"), encoding="utf-8") as f:
+            self.assertEqual(f.read().split("\t")[3], "intern:projects:foo")
+
+    def test_images(self):
+        image = {"name": "Logo.png", "url": "http://wiki.example/Logo.png", "timestamp": "2019-05-05T05:05:05Z"}
+        with mock.patch.object(dokuwiki.requests, "get", return_value=types.SimpleNamespace(content=b"x")), \
+             contextlib.redirect_stdout(io.StringIO()):
+            self.exporter.write_images([image], "File")
+        self.assertTrue(os.path.exists(os.path.join(self.root, "data", "media", "intern", "file", "logo.png")))
+        with open(os.path.join(self.root, "data", "media_meta", "_media.changes"), encoding="utf-8") as f:
+            self.assertEqual(f.read().split("\t")[3], "intern:file:logo.png")
+
+    def test_no_namespace_unchanged(self):
+        import wikicontent
+        self.assertEqual(wikicontent.convert_pagecontent("x", "[[Main Page]]").strip(), "[[main_page]]")
+
+
 class InvalidateCacheTest(TempDirTestCase):
     def test_touches_local_php(self):
         root = make_dokuwiki_root(self.tmp)

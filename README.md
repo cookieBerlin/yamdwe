@@ -94,6 +94,14 @@ By default the imported revision history is left unchanged. Two options add mark
 
 Revisions whose text was hidden in MediaWiki (revision deletion) are skipped with a warning, because importing them as empty pages would look like the page was blanked. Hidden authors and comments are imported as empty fields.
 
+### Target namespace
+
+By default pages are imported into the root namespace. With `--namespace` all pages, media and internal links are put under one Dokuwiki namespace, e.g. to restrict the imported content with an ACL on that namespace:
+
+    yamdwe.py --namespace intern MEDIAWIKI_API_URL DOKUWIKI_ROOT_PATH
+
+`Projects/Foo` then becomes `intern:projects:foo`, images go to `intern:file:`, and links are written as `[[intern:...]]`. Links to a section of the same page (`[[#Section]]`) are left as they are.
+
 ### Running the export
 
 If installation goes well it should print the names of pages and images as it is exporting, and finally print "Done". This process can be slow, and can load up the Mediawiki server for large wikis.
