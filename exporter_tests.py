@@ -6,7 +6,7 @@ the bundled simplemediawiki HTTP auth, name munging and the user export.
 
 Run with:  .venv/bin/python -m unittest exporter_tests
 """
-import base64, gzip, json, os, sys, tempfile, types, unittest
+import base64, contextlib, gzip, io, json, os, sys, tempfile, types, unittest
 from unittest import mock
 
 import simplejson
@@ -86,7 +86,7 @@ class ExporterPagesTest(TempDirTestCase):
         second = lines[1].split("\t")
         self.assertEqual(first, [str(self.ts1), "::1", "C", "project:zurich_cafe", "alice", "first", "", str(self.size1)])
         self.assertEqual(second[:5], [str(self.ts2), "::1", "E", "project:zurich_cafe", "bob"])
-        self.assertEqual(second[5], "second edit + move from mediawiki to dokuwiki")
+        self.assertEqual(second[5], "second edit")
         self.assertEqual(second[7], str(self.size2 - self.size1))
 
     def test_size_change_counts_bytes_of_converted_content(self):
@@ -190,6 +190,45 @@ class LinkMappingTest(TempDirTestCase):
         for bad in ("Datei", "=File", "Datei="):
             with self.assertRaises(RuntimeError):
                 yamdwe.parse_link_mappings([bad])
+
+
+class HistoryOptionsTest(TempDirTestCase):
+    def page(self):
+        return {"title": "Main Page", "revisions": [
+            {"timestamp": "2020-01-02T10:00:00Z", "user": "Bob", "comment": "latest", "size": 1, "*": "Two"},
+            {"timestamp": "2020-01-01T10:00:00Z", "user": "Alice", "comment": "first", "size": 1, "*": "One"}]}
+
+    def changes(self, pages, **kwargs):
+        root = make_dokuwiki_root(self.tmp)
+        # do not mock print here: the exporter writes .changes lines with print(..., file=f)
+        with contextlib.redirect_stdout(io.StringIO()):
+            dokuwiki.Exporter(root, **kwargs).write_pages(pages)
+        with open(os.path.join(root, "data", "meta", "main_page.changes"), encoding="utf-8") as f:
+            return [line.rstrip("\n").split("\t") for line in f]
+
+    def test_mark_last_revision(self):
+        lines = self.changes([self.page()], mark_last_revision=True)
+        self.assertEqual([l[5] for l in lines], ["first", "latest + move from mediawiki to dokuwiki"])
+
+    def test_add_export_note(self):
+        import yamdwe
+        pages = [self.page(), {"title": "Other", "revisions": [dict(self.page()["revisions"][0])]}]
+        yamdwe.add_export_note(pages, "Main Page")
+        self.assertEqual(len(pages[0]["revisions"]), 3)
+        self.assertEqual(len(pages[1]["revisions"]), 1)
+        note = pages[0]["revisions"][0]
+        self.assertEqual(note["user"], "yamdwe")
+        self.assertIn("Automatically exported", note["*"])
+        lines = self.changes(pages[:1])
+        self.assertEqual([l[4] for l in lines], ["alice", "bob", "yamdwe"])
+
+    def test_default_history_unchanged(self):
+        import yamdwe
+        args = yamdwe.arguments.parse_args(["http://wiki.example/api.php", self.tmp])
+        self.assertFalse(args.add_export_note)
+        self.assertFalse(args.mark_last_revision)
+        lines = self.changes([self.page()])
+        self.assertEqual([(l[4], l[5]) for l in lines], [("alice", "first"), ("bob", "latest")])
 
 
 class InvalidateCacheTest(TempDirTestCase):

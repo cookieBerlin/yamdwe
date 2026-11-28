@@ -85,6 +85,13 @@ In a MediaWiki that is not in English, links to files, images and categories use
 
 There are no default mappings.
 
+### Changes to the imported history
+
+By default the imported revision history is left unchanged. Two options add markers on request:
+
+* `--add_export_note` adds an extra latest revision by user `yamdwe` to the main page with a note about the export.
+* `--mark_last_revision` appends " + move from mediawiki to dokuwiki" to the comment of each page's current revision.
+
 ### Running the export
 
 If installation goes well it should print the names of pages and images as it is exporting, and finally print "Done". This process can be slow, and can load up the Mediawiki server for large wikis.

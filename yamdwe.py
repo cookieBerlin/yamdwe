@@ -38,7 +38,7 @@ def main():
     #else:
     #    importer = mediawiki.Importer(args.mediawiki, args.http_user, args.http_pass, args.wiki_user, args.wiki_pass, args.verbose, args.query_delay)
     importer = mediawiki.Importer(args.mediawiki, args.http_user, args.http_pass, args.wiki_user, args.wiki_pass, args.verbose, args.query_delay)
-    exporter = dokuwiki.Exporter(args.dokuwiki, args.template_replacements, parse_link_mappings(args.link_mapping))
+    exporter = dokuwiki.Exporter(args.dokuwiki, args.template_replacements, parse_link_mappings(args.link_mapping), args.mark_last_revision)
 
     # Set the wikicontent's definition of File: and Image: prefixes (varies by language settings)
     canonical_file, aliases = importer.get_file_namespaces()
@@ -54,18 +54,9 @@ def main():
         pages = importer.get_all_pages()
     print("Found %d pages to export..." % len(pages))
 
-    # Add a shameless "exported by yamdwe" note to the front page of the wiki
-    mainpage = importer.get_main_pagetitle()
-
-    for page in pages:
-        if page["title"] == mainpage:
-            latest = dict(page["revisions"][0])
-            latest["user"] = "yamdwe"
-            now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0, tzinfo=None)
-            latest["timestamp"] = now.isoformat() + "Z"
-            latest["comment"] = "Automated note about use of yamdwe Dokuwiki import tool"
-            latest["*"] += "\n\n(Automatically exported to Dokuwiki from Mediawiki by [https://github.com/projectgus/yamdwe Yamdwe] on %s.)" % (datetime.date.today().strftime("%x"))
-            page["revisions"].insert(0, latest)
+    # Optionally add a shameless "exported by yamdwe" note to the front page of the wiki
+    if args.add_export_note:
+        add_export_note(pages, importer.get_main_pagetitle())
 
     # Export pages to Dokuwiki format
     exporter.write_pages(pages)
@@ -86,6 +77,18 @@ def main():
     exporter.invalidate_cache()
 
     print("Done.")
+
+def add_export_note(pages, mainpage):
+    """ Add a new latest revision by user 'yamdwe' with an "exported by yamdwe" note to the main page """
+    for page in pages:
+        if page["title"] == mainpage:
+            latest = dict(page["revisions"][0])
+            latest["user"] = "yamdwe"
+            now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0, tzinfo=None)
+            latest["timestamp"] = now.isoformat() + "Z"
+            latest["comment"] = "Automated note about use of yamdwe Dokuwiki import tool"
+            latest["*"] += "\n\n(Automatically exported to Dokuwiki from Mediawiki by [https://github.com/projectgus/yamdwe Yamdwe] on %s.)" % (datetime.date.today().strftime("%x"))
+            page["revisions"].insert(0, latest)
 
 def parse_link_mappings(values):
     """ Turn a list of 'LOCAL=CANONICAL' strings into a dict """
@@ -112,6 +115,8 @@ arguments.add_argument('--partial_pages', help="Read this file for the page data
 arguments.add_argument('--partial_images', help="Read this file for the image data instead of getting all_images from the mediawiki")
 arguments.add_argument('--template_replacements', metavar='JSON_FILE', help="JSON file with one object mapping MediaWiki template strings to their replacements (default: templates are not replaced)")
 arguments.add_argument('--link_mapping', metavar='LOCAL=CANONICAL', action='append', help="Rename a localized link prefix to its canonical name before conversion, e.g. Datei=File, Bild=Image, Kategorie=Category (can be given several times)")
+arguments.add_argument('--add_export_note', action="store_true", help="Add an extra revision by user 'yamdwe' to the main page with a note about the export (default: history is left unchanged)")
+arguments.add_argument('--mark_last_revision', action="store_true", help="Append '%s' to the comment of each page's current revision (default: comments are left unchanged)" % dokuwiki.LAST_REVISION_MARK.strip())
 arguments.add_argument('--query_delay', default=0, type=float, help="Sleep this amount of seconds between queries to mediawiki")
 arguments.add_argument('mediawiki', metavar='MEDIAWIKI_API_URL', help="URL of mediawiki's api.php file (something like http://mysite/wiki/api.php)")
 arguments.add_argument('dokuwiki', metavar='DOKUWIKI_ROOT', help="Root path to an existing dokuwiki installation to add the Mediawiki pages to (can be a brand new install.)")

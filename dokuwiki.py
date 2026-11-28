@@ -14,12 +14,14 @@ import names
 from pmw2dw import pmw2dw_args, pmw2dw_converter
 
 class Exporter(object):
-    def __init__(self, rootpath, template_replacements=None, link_mappings=None):
+    def __init__(self, rootpath, template_replacements=None, link_mappings=None, mark_last_revision=False):
         """
         rootpath: root of the Dokuwiki installation
         template_replacements: optional path to a JSON file mapping MediaWiki template strings to replacements
         link_mappings: optional dict mapping localized link prefixes to canonical ones, e.g. {"Datei": "File"}
+        mark_last_revision: append " + move from mediawiki to dokuwiki" to the comment of each page's current revision
         """
+        self.mark_last_revision = mark_last_revision
 
         # verify the dokuwiki rootpath exists
         self.root = rootpath
@@ -112,8 +114,8 @@ class Exporter(object):
                 print(f"{page['title']} had no content, skipping!")
             content = self.pmw2dw_conv.post_process(content)
             comment = revision.get("comment", "").replace("\t", " ").split("\n")[0]
-            if is_current:
-                comment += " + move from mediawiki to dokuwiki"
+            if is_current and self.mark_last_revision:
+                comment += LAST_REVISION_MARK
             # path to the .changes metafile
             changespath = os.path.join(metadir, "%s.changes"%pagename)
             # for current revision, create 'pages' .txt
@@ -188,6 +190,8 @@ class Exporter(object):
             os.utime(confpath, None)
         except OSError:
             print(CACHE_WARNING_MSG % confpath)
+
+LAST_REVISION_MARK = " + move from mediawiki to dokuwiki"
 
 CACHE_WARNING_MSG = """WARNING: Failed to invalidate page cache by updating config file timestamp.
 If pre-existing pages exist in Dokuwiki, run the following command (with sufficient privileges):
