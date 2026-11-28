@@ -6,12 +6,9 @@ Copyright (C) 2014 Angus Gratton
 Licensed under New BSD License as described in the file LICENSE.
 """
 #from __future__ import print_function, unicode_literals, absolute_import, division
-#import simplemediawiki, simplejson
 import simplemediawiki
 import re
 import time
-import json
-#from pprint import pprint
 
 class Importer(object):
     #def __init__(self, api_url, http_user=None, http_pass="", wiki_user=None, wiki_pass="", wiki_domain=None, verbose=False, delay=0):
@@ -111,12 +108,12 @@ class Importer(object):
                 time.sleep(self.delay)
             try:
                 response = self.mw.call(query)
-            except json.JSONDecodeError as e:
-                if e.pos == 0:
+            except ValueError as e:  # json.JSONDecodeError and simplejson.JSONDecodeError both subclass ValueError
+                if getattr(e, "pos", None) == 0:
                     if not self.verbose:
                       raise RuntimeError("Mediawiki gave us back a non-JSON response. You may need to double-check the Mediawiki API URL you are providing (it usually ends in api.php), and also your Mediawiki permissions. To see the response content, pass the --verbose flag to yamdwe.")
                     else:
-                      raise RuntimeError("Mediawiki gave us back a non-JSON response:\n\n\nInvalid response follows (%d bytes):\n%s\n\n(End of content)\nFailed to parse. You may need to double-check the Mediawiki API URL you are providing (it usually ends in api.php), and also your Mediawiki permissions." % (len(e.doc), e.doc.decode("utf-8")))
+                      raise RuntimeError("Mediawiki gave us back a non-JSON response:\n\n\nInvalid response follows (%d bytes):\n%s\n\n(End of content)\nFailed to parse. You may need to double-check the Mediawiki API URL you are providing (it usually ends in api.php), and also your Mediawiki permissions." % (len(e.doc), e.doc if isinstance(e.doc, str) else e.doc.decode("utf-8", "replace")))
                 raise
 
             # fish around in the response for our actual data (location depends on query)
