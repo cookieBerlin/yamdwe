@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""
+Unit tests for the parts of yamdwe not covered by wikicontent_tests.py:
+the DokuWiki exporter, the MediaWiki importer's error handling,
+the bundled simplemediawiki HTTP auth, name munging and the user export.
+
+Run with:  .venv/bin/python -m unittest exporter_tests
+"""
+import base64, gzip, json, os, sys, tempfile, types, unittest
+from unittest import mock
+
+import simplejson
+
+import dokuwiki, mediawiki, names, simplemediawiki
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def make_dokuwiki_root(parent):
+    root = os.path.join(parent, "dokuwiki")
+    os.makedirs(os.path.join(root, "data"))
+    os.makedirs(os.path.join(root, "conf"))
+    return root
+
+
+class TempDirTestCase(unittest.TestCase):
+    """ Temporary directories are created inside the repository, not in the system temp dir """
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(dir=HERE, prefix=".test-")
+        self.tmp = self._tmp.name
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+
+class ExporterPagesTest(TempDirTestCase):
+    def setUp(self):
+        super().setUp()
+        self.root = make_dokuwiki_root(self.tmp)
+        self.exporter = dokuwiki.Exporter(self.root)
+        # API order: newest revision first
+        self.page = {
+            "title": "Project/Zürich Café",
+            "revisions": [
+                {"timestamp": "2020-01-02T10:00:00Z", "user": "Bob", "comment": "second\tedit",
+                 "size": 30, "*": "Hello '''world''' again"},
+                {"timestamp": "2020-01-01T10:00:00Z", "user": "Alice", "comment": "first",
+                 "size": 10, "*": "Hello"},
+            ],
+        }
+        self.exporter.write_pages([self.page])
+        self.ts1 = dokuwiki.get_timestamp(self.page["revisions"][1])
+        self.ts2 = dokuwiki.get_timestamp(self.page["revisions"][0])
+
+    def test_current_page_written(self):
+        path = os.path.join(self.root, "data", "pages", "project", "zurich_cafe.txt")
+        with open(path, encoding="utf-8") as f:
+            self.assertIn("**world**", f.read())
+        self.assertEqual(int(os.path.getmtime(path)), self.ts2)
+
+    def test_attic_revisions_gzipped(self):
+        atticdir = os.path.join(self.root, "data", "attic", "project")
+        for ts, expected in ((self.ts1, "Hello"), (self.ts2, "**world**")):
+            path = os.path.join(atticdir, "zurich_cafe.%d.txt.gz" % ts)
+            with gzip.open(path, "rb") as f:
+                self.assertIn(expected, f.read().decode("utf-8"))
+            self.assertEqual(int(os.path.getmtime(path)), ts)
+
+    def test_changes_file(self):
+        path = os.path.join(self.root, "data", "meta", "project", "zurich_cafe.changes")
+        with open(path, encoding="utf-8", newline="") as f:
+            lines = f.read().split("\n")
+        self.assertEqual(lines[-1], "")
+        first = lines[0].split("\t")
+        second = lines[1].split("\t")
+        self.assertEqual(first, [str(self.ts1), "::1", "C", "project:zurich_cafe", "alice", "first", "", "10"])
+        self.assertEqual(second[:5], [str(self.ts2), "::1", "E", "project:zurich_cafe", "bob"])
+        self.assertEqual(second[5], "second edit + move from mediawiki to dokuwiki")
+        self.assertEqual(second[7], "20")
+
+    def test_aggregate_changes_sorted(self):
+        path = os.path.join(self.root, "data", "meta", "_dokuwiki.changes")
+        with open(path, encoding="utf-8") as f:
+            timestamps = [int(line.split("\t")[0]) for line in f]
+        self.assertEqual(timestamps, [self.ts1, self.ts2])
+
+
+class ExporterImagesTest(TempDirTestCase):
+    def test_write_images(self):
+        root = make_dokuwiki_root(self.tmp)
+        exporter = dokuwiki.Exporter(root)
+        image = {"name": "Logo.png", "url": "http://wiki.example/images/Logo.png",
+                 "timestamp": "2019-05-05T05:05:05Z"}
+        fake_response = types.SimpleNamespace(content=b"\x89PNG data")
+        with mock.patch.object(dokuwiki.requests, "get", return_value=fake_response) as get, \
+             mock.patch("builtins.print"):
+            exporter.write_images([image], "File")
+        get.assert_called_once_with(image["url"], auth=None)
+        with open(os.path.join(root, "data", "media", "file", "logo.png"), "rb") as f:
+            self.assertEqual(f.read(), b"\x89PNG data")
+        with open(os.path.join(root, "data", "media_meta", "file", "logo.png.changes"),
+                  encoding="utf-8", newline="") as f:
+            line = f.read()
+        self.assertTrue(line.endswith("\r\n"))
+        self.assertEqual(line.rstrip("\r\n").split("\t")[1:], ["::1", "C", "file:logo.png", "", "created"])
+        # the aggregated file must keep the original CRLF line ending
+        with open(os.path.join(root, "data", "media_meta", "_media.changes"),
+                  encoding="utf-8", newline="") as f:
+            self.assertEqual(f.read(), line)
+
+
+class NamesTest(unittest.TestCase):
+    def test_pagename(self):
+        self.assertEqual(dokuwiki.make_dokuwiki_pagename("Main Page"), "main_page")
+        self.assertEqual(dokuwiki.make_dokuwiki_pagename("Projects/Sub Page"), "projects:sub_page")
+        self.assertEqual(dokuwiki.make_dokuwiki_pagename("/Leading slash"), "leading_slash")
+
+    def test_clean_user(self):
+        self.assertEqual(names.clean_user("Some User:Name"), "some_user_name")
+        self.assertEqual(names.clean_user("Zoë"), "zoe")
+
+
+class SimpleMediaWikiAuthTest(unittest.TestCase):
+    def test_basic_auth_header(self):
+        mw = simplemediawiki.MediaWiki("http://wiki.example/api.php", http_user="user", http_password="päss")
+        captured = {}
+
+        def fake_open(request):
+            captured["auth"] = request.get_header("Authorization")
+            response = mock.Mock()
+            response.headers = {}
+            response.read.return_value = b'{"ok": true}'
+            response.info.return_value.get_content_charset.return_value = "utf-8"
+            return response
+
+        mw._opener = mock.Mock(open=fake_open)
+        self.assertEqual(mw.call({"action": "query"}), {"ok": True})
+        expected = base64.b64encode("user:päss".encode("utf-8")).decode("ascii")
+        self.assertEqual(captured["auth"], "Basic " + expected)
+
+    def test_parse_date(self):
+        dt = simplemediawiki.MediaWiki.parse_date("2020-01-02T03:04:05Z")
+        self.assertEqual((dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second), (2020, 1, 2, 3, 4, 5))
+
+
+class ImporterJsonErrorTest(unittest.TestCase):
+    def make_importer(self, error, verbose):
+        importer = mediawiki.Importer.__new__(mediawiki.Importer)  # skip the network calls in __init__
+        importer.verbose = verbose
+        importer.delay = 0
+        importer.need_rawcontinue = False
+        importer.mw = mock.Mock(call=mock.Mock(side_effect=error))
+        return importer
+
+    def check(self, error_class):
+        for verbose in (False, True):
+            importer = self.make_importer(error_class("Expecting value", "<html>not json</html>", 0), verbose)
+            with self.assertRaises(RuntimeError) as ctx:
+                importer._query({"list": "allpages"}, ["allpages"])
+            self.assertIn("non-JSON response", str(ctx.exception))
+            if verbose:
+                self.assertIn("<html>not json</html>", str(ctx.exception))
+
+    def test_json_decode_error(self):
+        self.check(json.JSONDecodeError)
+
+    def test_simplejson_decode_error(self):
+        self.check(simplejson.JSONDecodeError)
+
+    def test_query_continue(self):
+        importer = self.make_importer(None, False)
+        importer.mw.call.side_effect = [
+            {"query": {"allpages": [{"title": "A"}]}, "query-continue": {"allpages": {"apcontinue": "B"}}},
+            {"query": {"allpages": [{"title": "B"}]}},
+        ]
+        self.assertEqual(importer._query({"list": "allpages"}, ["allpages"]), [{"title": "A"}, {"title": "B"}])
+
+
+class UsersExportTest(TempDirTestCase):
+    def setUp(self):
+        super().setUp()
+        # yamdwe_users needs MySQLdb (mysqlclient) only for get_mediawiki_users; stub it if missing
+        if "MySQLdb" not in sys.modules:
+            try:
+                import MySQLdb  # noqa: F401
+            except ImportError:
+                sys.modules["MySQLdb"] = types.ModuleType("MySQLdb")
+        import yamdwe_users
+        self.users = yamdwe_users
+
+    def test_get_mediawiki_users_decodes_bytes(self):
+        cursor = mock.Mock()
+        cursor.fetchall.return_value = [(b"Zo\xc3\xab", b"Zo\xc3\xab K", "j@example.org", b":pbkdf2:hash")]
+        db = mock.Mock(cursor=mock.Mock(return_value=cursor))
+        with mock.patch.object(self.users.MySQLdb, "connect", create=True, return_value=db):
+            users = self.users.get_mediawiki_users("localhost", "root", "secret", "wiki", "")
+        self.assertEqual(users["zoe"]["name"], "Zoë K")
+        self.assertEqual(users["zoe"]["pwhash"], r"\:pbkdf2\:hash")
+
+    def test_users_file_roundtrip(self):
+        path = os.path.join(self.tmp, "users.auth.php")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("# comment\n\nadmin:hash:Admin É:admin@example.org:admin,user\n")
+        comments, users = self.users.get_dokuwiki_users(path)
+        self.users.write_dokuwiki_users(path, comments, users)
+        with open(path, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "# comment\n\nadmin:hash:Admin É:admin@example.org:admin,user\n")
+
+
+if __name__ == "__main__":
+    unittest.main()
