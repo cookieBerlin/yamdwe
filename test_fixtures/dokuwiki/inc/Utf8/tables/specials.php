@@ -1,0 +1,54 @@
+<?php
+/**
+ * Small test subset in the format of Dokuwiki's inc/Utf8/tables/specials.php.
+ * Values are code points; 0xfeff and values above 0x10ffff are skipped by Dokuwiki.
+ */
+
+return [
+    0x1a, // 
+    0x1b, // 
+    0x1c, // 
+    0x1d, // 
+    0x1e, // 
+    0x1f, // 
+    0x20, // <space>
+    0x21, // !
+    0x22, // "
+    0x23, // #
+    0x24, // $
+    0x25, // %
+    0x26, // &
+    0x27, // '
+    0x28, // (
+    0x29, // )
+    0x2b, // +
+    0x2c, // ,
+    0x2f, // /
+    0x3b, // ;
+    0x3c, // <
+    0x3d, // =
+    0x3e, // >
+    0x3f, // ?
+    0x40, // @
+    0x5b, // [
+    0x5c, // \
+    0x5d, // ]
+    0x5e, // ^
+    0x60, // `
+    0x7b, // {
+    0x7c, // |
+    0x7d, // }
+    0x7e, // ~
+    0x7f, // 
+    0xa0, //  
+    0xa7, // §
+    0xab, // «
+    0xbb, // »
+    0xd7, // ×
+    0xf7, // ÷
+    0x2013, // –
+    0x2014, // —
+    0x20ac, // €
+    0xfeff, // BOM, skipped
+    0xe28087, // out of range, skipped
+];

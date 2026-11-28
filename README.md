@@ -30,6 +30,7 @@ Yamdwe has now been used successfully on many wikis of various sizes. If you've 
 * [requests module](http://docs.python-requests.org/en/latest/)
 * [mwlib module](http://mwlib.readthedocs.org/en/latest/index.html) 0.19
 * simplemediawiki is bundled as `simplemediawiki.py` (the PyPI release only supports Python 2)
+* A Dokuwiki installation from 2020 or newer as the target (yamdwe reads its character tables from `inc/Utf8/tables/`, see "Page names" below)
 
 ## If exporting users is required
 
@@ -50,6 +51,11 @@ To run the tests:
 
     .venv/bin/python wikicontent_tests.py
     .venv/bin/python -m unittest exporter_tests
+    .venv/bin/python -m unittest names_tests
+
+`names_tests` also compares the page name cleaning with Dokuwiki's own PHP code if PHP is installed and `DOKUWIKI_SRC` points to an unpacked Dokuwiki release; otherwise that test is skipped:
+
+    DOKUWIKI_SRC=/path/to/dokuwiki-release .venv/bin/python -m unittest names_tests
 
 If the installation of mwlib fails, install the build dependencies recommended for mwlib: https://mwlib.readthedocs.io/en/latest/installation.html
 
@@ -68,6 +74,14 @@ To start an export, you will need the URL of the mediawiki API (usually http://m
     yamdwe.py MEDIAWIKI_API_URL DOKUWIKI_ROOT_PATH
 
 If you need to log in to to your Mediawiki install (either with a Mediawiki username or via HTTP Basic Auth) then run `yamdwe.py -h` to view the command line options for authentication.
+
+### Page names
+
+Page, media and user names are cleaned exactly like Dokuwiki's `cleanID()` does it, so links in the converted pages match the page file names. yamdwe reads the character tables from the target installation (`inc/Utf8/tables/`) and the settings `deaccent`, `sepchar`, `useslash` and `fnencode` from its `conf/` directory, so the result matches that Dokuwiki version and configuration.
+
+With the default `deaccent = 1`, accented characters are replaced (`ü` → `ue`, `ß` → `ss`, `é` → `e`), e.g. `Zürich Café` becomes `zuerich_cafe`. `--deaccent 0` (keep accents), `1` (replace them) or `2` (romanize) overrides the configured setting. With `deaccent = 0`, names keep their accents and the files on disk are URL-encoded like Dokuwiki does it (`fnencode = url`). `fnencode = safe` is not supported for non-ASCII names.
+
+Pages whose name is empty after cleaning (e.g. `!!!`) are skipped with a warning.
 
 ### Template replacements
 

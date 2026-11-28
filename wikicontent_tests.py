@@ -15,7 +15,7 @@ Licensed under New BSD License as described in the file LICENSE.
 
 """
 import sys, os, inspect, traceback, difflib
-import wikicontent
+import names, wikicontent
 
 DELIMITER="@"*40
 
@@ -73,6 +73,11 @@ def tests_dirpath():
     execdir = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentframe())))
     return os.path.join(execdir, "tests")
 
+def configure_names():
+    """ Page names in links are cleaned with Dokuwiki's rules; use the test subset of its character tables """
+    execdir = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentframe())))
+    names.configure_from_dokuwiki(os.path.join(execdir, "test_fixtures", "dokuwiki"))
+
 def run_all_tests():
     """
     Run all tests. Return True on success.
@@ -101,6 +106,7 @@ def _readfile(dirpath, filename):
         return ""
 
 if __name__ == "__main__":
+    configure_names()
     try:
         if sys.argv[1] in ["-h", "--help"]:
             print("Usage: %s <optional test name>" % (sys.argv[0]))

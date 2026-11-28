@@ -14,21 +14,25 @@ import names
 from pmw2dw import pmw2dw_args, pmw2dw_converter
 
 class Exporter(object):
-    def __init__(self, rootpath, template_replacements=None, link_mappings=None, mark_last_revision=False, namespace=None):
+    def __init__(self, rootpath, template_replacements=None, link_mappings=None, mark_last_revision=False, namespace=None, deaccent=None):
         """
         rootpath: root of the Dokuwiki installation
         template_replacements: optional path to a JSON file mapping MediaWiki template strings to replacements
         link_mappings: optional dict mapping localized link prefixes to canonical ones, e.g. {"Datei": "File"}
         mark_last_revision: append " + move from mediawiki to dokuwiki" to the comment of each page's current revision
         namespace: optional Dokuwiki namespace (e.g. "intern") that all pages, media and links are put under
+        deaccent: override the Dokuwiki 'deaccent' setting (0, 1 or 2) used to clean page names
         """
         self.mark_last_revision = mark_last_revision
-        self.ns_prefix = make_namespace_prefix(namespace)
 
         # verify the dokuwiki rootpath exists
         self.root = rootpath
         if not os.path.isdir(rootpath):
             raise RuntimeError("Dokuwiki root path '%s' does not point to a directory" % rootpath)
+
+        # clean names exactly like this Dokuwiki installation does (its character tables and conf/ settings)
+        names.configure_from_dokuwiki(rootpath, deaccent)
+        self.ns_prefix = make_namespace_prefix(namespace)
 
         # check a 'data' directory exists, establish pathes for each subdirectory
         self.data = os.path.join(rootpath, "data")
@@ -73,14 +77,18 @@ class Exporter(object):
             r = requests.get(image['url'], auth=auth)
             # write the actual image out to the data/file directory
             name = make_dokuwiki_pagename(image['name'])
-            imagepath = os.path.join(filedir, name)
+            if not name:
+                print("WARNING: Skipping image '%s', its name is empty after cleaning" % image['name'])
+                continue
+            filename = names.encode_fn(name)
+            imagepath = os.path.join(filedir, filename)
             with open(imagepath, "wb") as f:
                 f.write(r.content)
             # set modification time appropriately
             timestamp = get_timestamp(image)
             os.utime(imagepath, (timestamp,timestamp))
             # write a .changes file out to the media_meta/file directory
-            changepath = os.path.join(filemeta, "%s.changes" % name)
+            changepath = os.path.join(filemeta, "%s.changes" % filename)
             with open(changepath, "w", encoding="utf-8", newline="") as f:
                 fields = (str(timestamp), "::1", "C", "%s:%s"%(file_namespace,name), "", "created")
                 f.write(u"\t".join(fields) + "\r\n")
@@ -92,10 +100,15 @@ class Exporter(object):
         print("Converting %d revisions of page '%s'..." %
               (len(page["revisions"]), page['title']))
         # Sanitise the mediawiki pagename to something matching the dokuwiki pagename convention
-        full_title = self.ns_prefix + make_dokuwiki_pagename(page['title'])
+        cleaned = make_dokuwiki_pagename(page['title'])
+        if not cleaned:
+            print("WARNING: Skipping page '%s', its name is empty after cleaning" % page['title'])
+            return
+        full_title = self.ns_prefix + cleaned
 
-        # Mediawiki pagenames can contain namespace :s, convert these to dokuwiki / paths on the filesystem (becoming : namespaces in dokuwiki)
-        subdir, pagename = os.path.split(full_title.replace(':','/'))
+        # Mediawiki pagenames can contain namespace :s, convert these to dokuwiki / paths on the filesystem (becoming : namespaces in dokuwiki).
+        # File names are encoded like Dokuwiki does it (fnencode setting), e.g. for non-ASCII names with deaccent=0.
+        subdir, pagename = os.path.split(names.encode_fn(full_title.replace(':','/')))
         pagedir = os.path.join(self.pages, subdir)
         metadir = os.path.join(self.meta, subdir)
         atticdir = os.path.join(self.attic, subdir)
@@ -240,21 +253,11 @@ def make_dokuwiki_pagename(mediawiki_name):
     """
     Convert a canonical mediawiki pagename to a dokuwiki pagename
 
-    Any namespacing that is in the form of a / is replaced with a :
+    Subpages ('/') and namespaces (':') both become Dokuwiki namespaces. The result is cleaned
+    with Dokuwiki's own cleanID() rules (see names.py), which also lowercases it, removes leading
+    and trailing ':', '_', '.', '-' and collapses separators. An empty result is possible.
     """
-    result = mediawiki_name.replace(" ","_")
-    # We have pages that have ':' in them - replace with underscores
-    # Agreed PR #58 at projectgus / yamdwe, lower is better than replacing
-    # CamelCase with '_'.  Also want to keep ':' for namespaces.
-    #result = result.replace(':', '_')
-    #result = names.clean_id(camel_to_underscore(result)).replace("/",":")
-    result = names.clean_id(result.lower()).replace("/",":")
-    # Some of our mediawiki page names begin with a '/', which results in os.path.join assuming the page is an absolute path.
-    if result[0] == ':':
-      result = result.lstrip(':')
-    # Fix any pages that began with a space, because that breaks dokuwiki
-    result = result.replace(":_", ":")
-    return result
+    return names.clean_id(mediawiki_name.replace("/", ":"))
 
 def make_dokuwiki_heading_id(mw_heading_name):
     """

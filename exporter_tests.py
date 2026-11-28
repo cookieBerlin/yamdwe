@@ -6,7 +6,7 @@ the bundled simplemediawiki HTTP auth, name munging and the user export.
 
 Run with:  .venv/bin/python -m unittest exporter_tests
 """
-import base64, contextlib, gzip, io, json, os, sys, tempfile, types, unittest
+import base64, contextlib, gzip, io, json, os, shutil, sys, tempfile, types, unittest
 from unittest import mock
 
 import simplejson
@@ -14,12 +14,20 @@ import simplejson
 import dokuwiki, mediawiki, names, simplemediawiki
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# small handwritten subset of Dokuwiki's character tables (inc/Utf8/tables/)
+FIXTURE_DOKUWIKI = os.path.join(HERE, "test_fixtures", "dokuwiki")
+
+
+def configure_fixture_names(**settings):
+    tables = os.path.join(FIXTURE_DOKUWIKI, names.TABLES_SUBDIR)
+    names.configure(names.DokuwikiNames(tables, **dict(names.DEFAULT_SETTINGS, **settings)))
 
 
 def make_dokuwiki_root(parent):
     root = os.path.join(parent, "dokuwiki")
     os.makedirs(os.path.join(root, "data"))
     os.makedirs(os.path.join(root, "conf"))
+    shutil.copytree(os.path.join(FIXTURE_DOKUWIKI, "inc"), os.path.join(root, "inc"))
     return root
 
 
@@ -51,8 +59,8 @@ class ExporterPagesTest(TempDirTestCase):
         self.exporter.write_pages([self.page])
         self.ts1 = dokuwiki.get_timestamp(self.page["revisions"][1])
         self.ts2 = dokuwiki.get_timestamp(self.page["revisions"][0])
-        self.size1 = self.page_bytes("project/zurich_cafe", self.ts1)
-        self.size2 = self.page_bytes("project/zurich_cafe", self.ts2)
+        self.size1 = self.page_bytes("project/zuerich_cafe", self.ts1)
+        self.size2 = self.page_bytes("project/zuerich_cafe", self.ts2)
 
     @staticmethod
     def ts_of(page, index):
@@ -64,7 +72,7 @@ class ExporterPagesTest(TempDirTestCase):
             return len(f.read())
 
     def test_current_page_written(self):
-        path = os.path.join(self.root, "data", "pages", "project", "zurich_cafe.txt")
+        path = os.path.join(self.root, "data", "pages", "project", "zuerich_cafe.txt")
         with open(path, encoding="utf-8") as f:
             self.assertIn("**world**", f.read())
         self.assertEqual(int(os.path.getmtime(path)), self.ts2)
@@ -72,20 +80,20 @@ class ExporterPagesTest(TempDirTestCase):
     def test_attic_revisions_gzipped(self):
         atticdir = os.path.join(self.root, "data", "attic", "project")
         for ts, expected in ((self.ts1, "Hello"), (self.ts2, "**world**")):
-            path = os.path.join(atticdir, "zurich_cafe.%d.txt.gz" % ts)
+            path = os.path.join(atticdir, "zuerich_cafe.%d.txt.gz" % ts)
             with gzip.open(path, "rb") as f:
                 self.assertIn(expected, f.read().decode("utf-8"))
             self.assertEqual(int(os.path.getmtime(path)), ts)
 
     def test_changes_file(self):
-        path = os.path.join(self.root, "data", "meta", "project", "zurich_cafe.changes")
+        path = os.path.join(self.root, "data", "meta", "project", "zuerich_cafe.changes")
         with open(path, encoding="utf-8", newline="") as f:
             lines = f.read().split("\n")
         self.assertEqual(lines[-1], "")
         first = lines[0].split("\t")
         second = lines[1].split("\t")
-        self.assertEqual(first, [str(self.ts1), "::1", "C", "project:zurich_cafe", "alice", "first", "", str(self.size1)])
-        self.assertEqual(second[:5], [str(self.ts2), "::1", "E", "project:zurich_cafe", "bob"])
+        self.assertEqual(first, [str(self.ts1), "::1", "C", "project:zuerich_cafe", "alice", "first", "", str(self.size1)])
+        self.assertEqual(second[:5], [str(self.ts2), "::1", "E", "project:zuerich_cafe", "bob"])
         self.assertEqual(second[5], "second edit")
         self.assertEqual(second[7], str(self.size2 - self.size1))
 
@@ -340,6 +348,9 @@ class InvalidateCacheTest(TempDirTestCase):
 
 
 class NamesTest(unittest.TestCase):
+    def setUp(self):
+        configure_fixture_names()
+
     def test_pagename(self):
         self.assertEqual(dokuwiki.make_dokuwiki_pagename("Main Page"), "main_page")
         self.assertEqual(dokuwiki.make_dokuwiki_pagename("Projects/Sub Page"), "projects:sub_page")
@@ -417,6 +428,7 @@ class UsersExportTest(TempDirTestCase):
                 sys.modules["MySQLdb"] = types.ModuleType("MySQLdb")
         import yamdwe_users
         self.users = yamdwe_users
+        configure_fixture_names()
 
     def test_get_mediawiki_users_decodes_bytes(self):
         cursor = mock.Mock()

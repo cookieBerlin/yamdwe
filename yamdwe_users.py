@@ -23,6 +23,8 @@ def main():
     args = arguments.parse_args()
 
     userfile = os.path.join(args.dokuwiki, "conf", "users.auth.php")
+    # clean user names exactly like this Dokuwiki installation does
+    names.configure_from_dokuwiki(args.dokuwiki)
 
     if not os.path.exists(userfile):
         print("Error: users.auth doesn't exist at %s" % userfile)
