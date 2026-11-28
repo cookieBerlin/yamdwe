@@ -27,8 +27,11 @@ class pmw2dw_converter():
 		# For replacing template contents
 		self.template_replacements: dict[str, str] | None = None
 		if args.template_replacements_filename:
-			with open(args.template_replacements_filename, mode='r', encoding="utf-8") as f:
-				self.template_replacements = json.load(f)
+			if os.path.isfile(args.template_replacements_filename):
+				with open(args.template_replacements_filename, mode='r', encoding="utf-8") as f:
+					self.template_replacements = json.load(f)
+			else:
+				print(f"WARNING: template replacements file '{args.template_replacements_filename}' not found, templates are not replaced")
 		# For keeping mediawiki-formtted tables
 		self.table_contents: list[str] | None = None
 		# For fixing ArticleLinks into ImageLinks or CategoryLinks
