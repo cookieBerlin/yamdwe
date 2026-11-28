@@ -1,0 +1,95 @@
+<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="0.11" xml:lang="en">
+  <!-- Handwritten test dump in the format of 'php maintenance/dumpBackup.php - -full' -->
+  <siteinfo>
+    <sitename>Testwiki</sitename>
+    <dbname>testwiki</dbname>
+    <base>https://wiki.example.org/index.php/Main_Page</base>
+    <generator>MediaWiki 1.39.5</generator>
+    <case>first-letter</case>
+    <namespaces>
+      <namespace key="-2" case="first-letter">Media</namespace>
+      <namespace key="-1" case="first-letter">Special</namespace>
+      <namespace key="0" case="first-letter" />
+      <namespace key="2" case="first-letter">User</namespace>
+      <namespace key="6" case="first-letter">File</namespace>
+      <namespace key="14" case="first-letter">Category</namespace>
+    </namespaces>
+  </siteinfo>
+  <page>
+    <title>Main Page</title>
+    <ns>0</ns>
+    <id>1</id>
+    <revision>
+      <id>10</id>
+      <timestamp>2020-01-01T10:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment>First version</comment>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text bytes="24" xml:space="preserve">Welcome! [[Zürich Café]]</text>
+      <sha1>a</sha1>
+    </revision>
+    <revision>
+      <id>11</id>
+      <parentid>10</parentid>
+      <timestamp>2020-01-03T10:00:00Z</timestamp>
+      <contributor><ip>192.0.2.7</ip></contributor>
+      <minor />
+      <comment>Typo</comment>
+      <model>wikitext</model>
+      <format>text/x-wiki</format>
+      <text bytes="35" xml:space="preserve">Welcome to the wiki! [[Zürich Café]] &amp; more</text>
+      <sha1>b</sha1>
+    </revision>
+  </page>
+  <page>
+    <title>Zürich Café</title>
+    <ns>0</ns>
+    <id>2</id>
+    <revision>
+      <id>20</id>
+      <timestamp>2020-01-02T10:00:00Z</timestamp>
+      <contributor><username>Bob</username><id>3</id></contributor>
+      <comment>New</comment>
+      <text bytes="15" xml:space="preserve">We are nice.</text>
+    </revision>
+    <revision>
+      <id>21</id>
+      <timestamp>2020-01-04T10:00:00Z</timestamp>
+      <contributor deleted="deleted" />
+      <comment deleted="deleted" />
+      <text bytes="20" deleted="deleted" />
+    </revision>
+    <revision>
+      <id>22</id>
+      <timestamp>2020-01-05T10:00:00Z</timestamp>
+      <contributor deleted="deleted" />
+      <comment deleted="deleted" />
+      <text bytes="22" xml:space="preserve">We are very nice.</text>
+    </revision>
+  </page>
+  <page>
+    <title>Old Page</title>
+    <ns>0</ns>
+    <id>3</id>
+    <redirect title="Zürich Café" />
+    <revision>
+      <id>30</id>
+      <timestamp>2020-01-06T10:00:00Z</timestamp>
+      <contributor><username>Bob</username><id>3</id></contributor>
+      <text bytes="22" xml:space="preserve">#REDIRECT [[Zürich Café]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>User:Alice</title>
+    <ns>2</ns>
+    <id>4</id>
+    <revision>
+      <id>40</id>
+      <timestamp>2020-01-07T10:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment />
+      <text bytes="4" xml:space="preserve">Me.</text>
+    </revision>
+  </page>
+</mediawiki>

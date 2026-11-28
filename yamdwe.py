@@ -12,7 +12,7 @@ Copyright (C) 2014 Angus Gratton
 Licensed under New BSD License as described in the file LICENSE.
 """
 import argparse, sys, getpass, datetime, json
-import mediawiki, dokuwiki, wikicontent
+import mediawiki, mediawiki_dump, dokuwiki, wikicontent
 
 def main():
     # the wikicontent code (that uses visitor module) tends to recurse quite deeply for complex pages
@@ -30,14 +30,13 @@ def main():
     if args.wiki_user is not None and args.wiki_pass is None:
         args.wiki_pass = getpass.getpass("Enter password for Wiki login (%s):" % args.wiki_user)
 
-    if not args.mediawiki.endswith("api.php"):
-        print("WARNING: Mediawiki URL does not end in 'api.php'... This has to be the URL of the Mediawiki API, not just the wiki. If you can't export anything, try adding '/api.php' to the wiki URL.")
-
-    #if "domain" in inspect.getargspec(simplemediawiki.MediaWiki.__init__)[0]:
-    #    importer = mediawiki.Importer(args.mediawiki, args.http_user, args.http_pass, args.wiki_user, args.wiki_pass, args.wiki_domain, args.verbose, args.query_delay)
-    #else:
-    #    importer = mediawiki.Importer(args.mediawiki, args.http_user, args.http_pass, args.wiki_user, args.wiki_pass, args.verbose, args.query_delay)
-    importer = mediawiki.Importer(args.mediawiki, args.http_user, args.http_pass, args.wiki_user, args.wiki_pass, args.verbose, args.query_delay)
+    from_dump = mediawiki_dump.is_dump_path(args.mediawiki)
+    if from_dump:
+        importer = mediawiki_dump.DumpImporter(args.mediawiki, parse_namespace_list(args.dump_namespaces), args.verbose)
+    else:
+        if not args.mediawiki.endswith("api.php"):
+            print("WARNING: Mediawiki URL does not end in 'api.php'... This has to be the URL of the Mediawiki API, not just the wiki. If you can't export anything, try adding '/api.php' to the wiki URL.")
+        importer = mediawiki.Importer(args.mediawiki, args.http_user, args.http_pass, args.wiki_user, args.wiki_pass, args.verbose, args.query_delay)
     exporter = dokuwiki.Exporter(args.dokuwiki, args.template_replacements, parse_link_mappings(args.link_mapping), args.mark_last_revision, args.namespace, args.deaccent)
 
     # Set the wikicontent's definition of File: and Image: prefixes (varies by language settings)
@@ -65,6 +64,9 @@ def main():
     if args.partial_images:
         with open(args.partial_images, mode='r', encoding="utf-8") as f:
             images = json.load(f)
+    elif from_dump:
+        print("The XML dump contains no image files, use --partial_images to export images.")
+        images = []
     else:
         images = importer.get_all_images()
     print("Found %d images to export..." % len(images))
@@ -89,6 +91,13 @@ def add_export_note(pages, mainpage):
             latest["comment"] = "Automated note about use of yamdwe Dokuwiki import tool"
             latest["*"] += "\n\n(Automatically exported to Dokuwiki from Mediawiki by [https://github.com/projectgus/yamdwe Yamdwe] on %s.)" % (datetime.date.today().strftime("%x"))
             page["revisions"].insert(0, latest)
+
+def parse_namespace_list(value):
+    """ Turn '0,4,12' into [0, 4, 12] """
+    try:
+        return [int(part) for part in value.split(",") if part.strip()]
+    except ValueError:
+        raise RuntimeError("Option --dump_namespaces expects a comma separated list of namespace numbers, got '%s'" % value)
 
 def parse_link_mappings(values):
     """ Turn a list of 'LOCAL=CANONICAL' strings into a dict """
@@ -119,8 +128,9 @@ arguments.add_argument('--add_export_note', action="store_true", help="Add an ex
 arguments.add_argument('--mark_last_revision', action="store_true", help="Append '%s' to the comment of each page's current revision (default: comments are left unchanged)" % dokuwiki.LAST_REVISION_MARK.strip())
 arguments.add_argument('--namespace', metavar='NAMESPACE', help="Put all pages, media and internal links under this Dokuwiki namespace, e.g. 'intern' (default: root namespace)")
 arguments.add_argument('--deaccent', type=int, choices=[0, 1, 2], help="Override Dokuwiki's 'deaccent' setting for page names: 0 keep accents, 1 replace them (ü -> ue), 2 romanize (default: read from the Dokuwiki configuration)")
+arguments.add_argument('--dump_namespaces', metavar='NUMBERS', default="0", help="With an XML dump: comma separated MediaWiki namespace numbers to import (default: 0, the main namespace, like the API export)")
 arguments.add_argument('--query_delay', default=0, type=float, help="Sleep this amount of seconds between queries to mediawiki")
-arguments.add_argument('mediawiki', metavar='MEDIAWIKI_API_URL', help="URL of mediawiki's api.php file (something like http://mysite/wiki/api.php)")
+arguments.add_argument('mediawiki', metavar='MEDIAWIKI_SOURCE', help="URL of mediawiki's api.php file (something like http://mysite/wiki/api.php), or a MediaWiki XML dump file (.xml, .xml.gz or .xml.bz2, created with 'php maintenance/dumpBackup.php --full')")
 arguments.add_argument('dokuwiki', metavar='DOKUWIKI_ROOT', help="Root path to an existing dokuwiki installation to add the Mediawiki pages to (can be a brand new install.)")
 
 if __name__ == "__main__":

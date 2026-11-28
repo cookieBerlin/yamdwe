@@ -52,6 +52,7 @@ To run the tests:
     .venv/bin/python wikicontent_tests.py
     .venv/bin/python -m unittest exporter_tests
     .venv/bin/python -m unittest names_tests
+    .venv/bin/python -m unittest mediawiki_dump_tests
 
 `names_tests` also compares the page name cleaning with Dokuwiki's own PHP code if PHP is installed and `DOKUWIKI_SRC` points to an unpacked Dokuwiki release; otherwise that test is skipped:
 
@@ -74,6 +75,18 @@ To start an export, you will need the URL of the mediawiki API (usually http://m
     yamdwe.py MEDIAWIKI_API_URL DOKUWIKI_ROOT_PATH
 
 If you need to log in to to your Mediawiki install (either with a Mediawiki username or via HTTP Basic Auth) then run `yamdwe.py -h` to view the command line options for authentication.
+
+### Exporting from an XML dump
+
+Instead of the API URL you can pass a MediaWiki XML dump with the full history. This is much faster, does not load the live wiki and needs no login. Create the dump on the MediaWiki server:
+
+    php maintenance/dumpBackup.php --full > dump.xml
+
+Then run yamdwe with the dump file (`.xml`, `.xml.gz` or `.xml.bz2`):
+
+    yamdwe.py dump.xml DOKUWIKI_ROOT_PATH
+
+Like the API export, only the main namespace (0) is imported by default; `--dump_namespaces 0,2,4` imports more MediaWiki namespaces. The main page title is taken from the dump's `<siteinfo><base>` URL. The dump contains no image files, so images are only exported with `--partial_images`. Revisions hidden in MediaWiki are handled like with the API (see "Changes to the imported history").
 
 ### Page names
 
