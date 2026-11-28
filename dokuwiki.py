@@ -6,8 +6,7 @@ Tested with Dokuwiki 2014-05-05 "Ponder Stibbons".
 Copyright (C) 2014 Angus Gratton
 Licensed under New BSD License as described in the file LICENSE.
 """
-#from __future__ import print_function, unicode_literals, absolute_import, division
-import os, os.path, gzip, shutil, re, requests, calendar, codecs, sys
+import os, os.path, gzip, re, requests, calendar
 from requests.auth import HTTPBasicAuth
 import wikicontent
 import simplemediawiki
@@ -70,8 +69,8 @@ class Exporter(object):
             os.utime(imagepath, (timestamp,timestamp))
             # write a .changes file out to the media_meta/file directory
             changepath = os.path.join(filemeta, "%s.changes" % name)
-            with codecs.open(changepath, "w", "utf-8") as f:
-                fields = (str(timestamp), "::1", "C", u"%s:%s"%(file_namespace,name), "", "created")
+            with open(changepath, "w", encoding="utf-8", newline="") as f:
+                fields = (str(timestamp), "::1", "C", "%s:%s"%(file_namespace,name), "", "created")
                 f.write(u"\t".join(fields) + "\r\n")
         # aggregate all the new changes to the media_meta/_media.changes file
         self._aggregate_changes(os.path.join(self.data, "media_meta"), "_media.changes")
@@ -112,20 +111,20 @@ class Exporter(object):
             # for current revision, create 'pages' .txt
             if is_current:
                 txtpath = os.path.join(pagedir, "%s.txt"%pagename)
-                with codecs.open(txtpath, "w", "utf-8") as f:
+                with open(txtpath, "w", encoding="utf-8", newline="") as f:
                     f.write(content)
                 os.utime(txtpath, (timestamp,timestamp))
             # create gzipped attic revision
             atticname = "%s.%s.txt.gz" % (pagename, timestamp)
-            atticpath = os.path.join(atticdir, atticname).encode("utf-8")
+            atticpath = os.path.join(atticdir, atticname)
             with gzip.open(atticpath, "wb") as f:
                 f.write(content.encode("utf-8"))
             os.utime(atticpath, (timestamp,timestamp))
             # append entry to page's 'changes' metadata index
-            with codecs.open(changespath, "w" if is_first else "a", "utf-8") as f:
+            with open(changespath, "w" if is_first else "a", encoding="utf-8", newline="") as f:
                 changes_title = full_title.replace("/", ":")
                 fields = (str(timestamp), "::1", "C" if is_first else "E", changes_title, names.clean_user(revision["user"]), comment, '', str(revision["size"] - prev_size))
-                print(u"\t".join(fields), file=f)
+                print("\t".join(fields), file=f)
             prev_size = revision["size"]
 
 
@@ -141,10 +140,10 @@ class Exporter(object):
             for changesfile in files:
                 if changesfile == aggregate or not changesfile.endswith(".changes"):
                     continue
-                with codecs.open(os.path.join(root,changesfile), "r", "utf-8") as f:
+                with open(os.path.join(root,changesfile), "r", encoding="utf-8", newline="") as f:
                     lines += f.readlines()
         lines = sorted(lines, key=lambda r: int(r.split("\t")[0]))
-        with codecs.open(os.path.join(metadir, aggregate), "w", "utf-8") as f:
+        with open(os.path.join(metadir, aggregate), "w", encoding="utf-8", newline="") as f:
             f.writelines(lines)
 
     def fixup_permissions(self):
@@ -214,7 +213,6 @@ def make_dokuwiki_pagename(mediawiki_name):
       result = result.lstrip(':')
     # Fix any pages that began with a space, because that breaks dokuwiki
     result = result.replace(":_", ":")
-    #result = codecs.encode(result, sys.getfilesystemencoding(), "replace")
     return result
 
 def make_dokuwiki_heading_id(mw_heading_name):
