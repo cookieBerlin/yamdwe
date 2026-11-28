@@ -121,11 +121,13 @@ class Exporter(object):
                 f.write(content.encode("utf-8"))
             os.utime(atticpath, (timestamp,timestamp))
             # append entry to page's 'changes' metadata index
+            # the size change is in bytes of the converted Dokuwiki page, as Dokuwiki computes it
+            size = len(content.encode("utf-8"))
             with open(changespath, "w" if is_first else "a", encoding="utf-8", newline="") as f:
                 changes_title = full_title.replace("/", ":")
-                fields = (str(timestamp), "::1", "C" if is_first else "E", changes_title, names.clean_user(revision["user"]), comment, '', str(revision["size"] - prev_size))
+                fields = (str(timestamp), "::1", "C" if is_first else "E", changes_title, names.clean_user(revision["user"]), comment, '', str(size - prev_size))
                 print("\t".join(fields), file=f)
-            prev_size = revision["size"]
+            prev_size = size
 
 
     def _aggregate_changes(self, metadir, aggregate):

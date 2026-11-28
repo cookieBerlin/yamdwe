@@ -51,6 +51,17 @@ class ExporterPagesTest(TempDirTestCase):
         self.exporter.write_pages([self.page])
         self.ts1 = dokuwiki.get_timestamp(self.page["revisions"][1])
         self.ts2 = dokuwiki.get_timestamp(self.page["revisions"][0])
+        self.size1 = self.page_bytes("project/zurich_cafe", self.ts1)
+        self.size2 = self.page_bytes("project/zurich_cafe", self.ts2)
+
+    @staticmethod
+    def ts_of(page, index):
+        return dokuwiki.get_timestamp(page["revisions"][index])
+
+    def page_bytes(self, path, timestamp):
+        """ Size in bytes of an attic revision, which is what the .changes size diff must be based on """
+        with gzip.open(os.path.join(self.root, "data", "attic", path + ".%d.txt.gz" % timestamp), "rb") as f:
+            return len(f.read())
 
     def test_current_page_written(self):
         path = os.path.join(self.root, "data", "pages", "project", "zurich_cafe.txt")
@@ -73,10 +84,26 @@ class ExporterPagesTest(TempDirTestCase):
         self.assertEqual(lines[-1], "")
         first = lines[0].split("\t")
         second = lines[1].split("\t")
-        self.assertEqual(first, [str(self.ts1), "::1", "C", "project:zurich_cafe", "alice", "first", "", "10"])
+        self.assertEqual(first, [str(self.ts1), "::1", "C", "project:zurich_cafe", "alice", "first", "", str(self.size1)])
         self.assertEqual(second[:5], [str(self.ts2), "::1", "E", "project:zurich_cafe", "bob"])
         self.assertEqual(second[5], "second edit + move from mediawiki to dokuwiki")
-        self.assertEqual(second[7], "20")
+        self.assertEqual(second[7], str(self.size2 - self.size1))
+
+    def test_size_change_counts_bytes_of_converted_content(self):
+        # the MediaWiki 'size' (10 and 30) must not be used
+        self.assertNotEqual((self.size1, self.size2), (10, 30))
+        # 'é' is one character but two bytes in UTF-8
+        page = {"title": "Accent", "revisions": [
+            {"timestamp": "2020-01-02T10:00:00Z", "user": "Bob", "comment": "", "size": 1, "*": "Cafés"},
+            {"timestamp": "2020-01-01T10:00:00Z", "user": "Bob", "comment": "", "size": 1, "*": "Café"},
+        ]}
+        self.exporter.write_pages([page])
+        with open(os.path.join(self.root, "data", "meta", "accent.changes"), encoding="utf-8") as f:
+            diffs = [line.rstrip("\n").split("\t")[7] for line in f]
+        self.assertEqual(diffs, [str(self.page_bytes("accent", self.ts_of(page, 1))),
+                                 str(self.page_bytes("accent", self.ts_of(page, 0)) - self.page_bytes("accent", self.ts_of(page, 1)))])
+        # "Café" is 4 characters but 5 bytes
+        self.assertEqual(self.page_bytes("accent", self.ts_of(page, 1)), 5)
 
     def test_aggregate_changes_sorted(self):
         path = os.path.join(self.root, "data", "meta", "_dokuwiki.changes")

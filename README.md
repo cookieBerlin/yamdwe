@@ -9,7 +9,7 @@ This is a hacked-together version that was able to convert part of a Mediawiki t
 
 # Features
 
-* Exports and recreates full revision history of all pages, including author information for correct attribution.
+* Exports and recreates full revision history of all pages, including author information for correct attribution. The size change shown for each revision is the change in bytes of the converted Dokuwiki page.
 * Exports images and maintains modification dates (but not past revisions of an image.)
 * Can optionally export user accounts to the default dokuiwiki "basicauth" format (see below.)
 * Parses MediaWiki syntax using the [mwlib library](http://mwlib.readthedocs.org/en/latest/index.html) (as used by Wikipedia), so can convert most pages very cleanly - minimal manual cleanup.
