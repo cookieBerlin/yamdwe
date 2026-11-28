@@ -1,0 +1,24 @@
+## Heading with \_\_underscores\_\_
+
+Text with %%\_\_double%% %%underscores\_\_\,%% [link](:link) and plain words, %%a\/\/b\,%% %%\*\*%% stars, C:\Data, %%x\\\\%% y, 100% and <nowiki>50\%\%</nowiki> off, %%a\|b\.%%
+
+%%\^%% starts with a caret
+
+%%\|%% starts with a pipe
+
+<del>struck</del> ~~struck too~~ underline span <sub>sub</sub> <sup>sup</sup> line\
+break.
+
+```php
+echo `a` ``b``;
+```
+
+```
+**not bold** [[no link]]
+```
+
+**Term**
+
+Definition with %%\_\_underscores\_\_%%
+
+- [code label](:zuerich_cafe)

@@ -1,0 +1,19 @@
+== Heading with __underscores__ ==
+Text with __double underscores__, [[link]] and plain words, a//b, ** stars, C:\Data, x\\ y, 100% and 50%% off, a|b.
+
+^ starts with a caret
+
+| starts with a pipe
+
+<s>struck</s> <strike>struck too</strike> <u>underline</u> <span style="color:red">span</span> <sub>sub</sub> <sup>sup</sup> line<br/>break.
+
+<syntaxhighlight lang="php">echo `a` ``b``;</syntaxhighlight>
+
+<pre>
+**not bold** [[no link]]
+</pre>
+
+;Term
+:Definition with __underscores__
+
+* [[Zürich Café|<code>code</code> label]]

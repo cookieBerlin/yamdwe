@@ -18,7 +18,7 @@ Licensed under New BSD License as described in the file LICENSE.
 """
 import json, os, re, subprocess
 
-from pandocfilters import walk, Link, Image, Str
+from pandocfilters import walk, Link, Image, Str, Strong, Para, RawInline, RawBlock
 
 import dokuwiki
 
@@ -83,6 +83,7 @@ def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, file
     ast = json.loads(_pandoc(["-f", "mediawiki", "-t", "json"], content))
     context = {"prefix": namespace_prefix, "page_ids": page_ids or {}, "file_namespace": file_namespace, "title": title}
     ast = walk(ast, lambda key, value, fmt, meta: _action(key, value, context), "gfm", ast.get("meta", {}))
+    ast["blocks"] = _protect_blocks(ast["blocks"])
     return _pandoc(["-f", "json", "-t", "gfm", "--wrap=none"], json.dumps(ast))
 
 
@@ -166,3 +167,128 @@ def _action(key, value, context):
     if key == "RawBlock" and value[0] == "html" and value[1].strip().lower().startswith("<references"):
         return []  # footnotes are written by the Markdown writer
     return None
+
+
+# --- Protection against DokuWiki syntax ---
+#
+# The commonmark plugin converts Markdown to DokuWiki syntax and lets DokuWiki's parser render
+# the result. Markdown escapes are removed in that step, so text like '__so__', '[[x]]' or 'a//b'
+# would be interpreted as DokuWiki syntax. Such text is wrapped in DokuWiki's %%...%% (no markup),
+# with all ASCII punctuation Markdown-escaped inside, so it stays literal. DokuWiki does not parse
+# markup in headings, and %% would show up literally in headings and link labels, so those are
+# left alone.
+
+# DokuWiki markup that can appear inside a word or text run
+DOKUWIKI_MARKUP = re.compile(r"\*\*|//|__|''|\[\[|\]\]|\{\{|\}\}|\(\(|\)\)|~~|%%|\\\\|==|\||\^|<[A-Za-z/!]")
+# DokuWiki block markup at the start of a paragraph (tables, headings, horizontal rule)
+DOKUWIKI_LINE_START = re.compile(r"^(\^|\||=|-{4,}|>)")
+MARKDOWN_PUNCTUATION = re.compile(r"([!-/:-@\[-`{-~])")
+
+# raw HTML tags DokuWiki understands itself, and replacements for some others
+KEEP_HTML = {"<sub>", "</sub>", "<sup>", "</sup>", "<del>", "</del>"}
+REPLACE_HTML = {"<s>": "<del>", "</s>": "</del>", "<strike>": "<del>", "</strike>": "</del>"}
+# info strings of fenced code blocks that the commonmark plugin treats specially
+CODE_INFO_MAP = {"html": "html5", "dokuwiki": "text", "nowiki": "text"}
+
+
+def protect_text(text):
+    """ Inline Markdown for literal text: %%...%% (or <nowiki> if the text contains %%) with Markdown escapes """
+    escaped = MARKDOWN_PUNCTUATION.sub(r"\\\1", text)
+    if "%%" in text:
+        return "<nowiki>%s</nowiki>" % escaped
+    return "%%%%%s%%%%" % escaped
+
+
+def _needs_protection(text, at_line_start):
+    return bool(DOKUWIKI_MARKUP.search(text) or (at_line_start and DOKUWIKI_LINE_START.search(text)))
+
+
+def _protect_inlines(inlines, at_line_start=False):
+    out = []
+    for node in inlines:
+        t, c = node.get("t"), node.get("c")
+        if t == "Str":
+            if _needs_protection(c, at_line_start and not out):
+                node = RawInline("markdown", protect_text(c))
+        elif t in ("Link", "Image"):
+            # no %% in link labels (it would show up literally); inline code in labels is mangled by the plugin
+            label = [Str(x["c"][1]) if x.get("t") == "Code" else x for x in c[1]]
+            node = {"t": t, "c": [c[0], label, c[2]]}
+        elif t == "RawInline" and c[0] == "html":
+            tag = c[1].strip().lower()
+            if tag in KEEP_HTML:
+                pass
+            elif tag in REPLACE_HTML:
+                node = RawInline("html", REPLACE_HTML[tag])
+            elif re.match(r"<br\s*/?>$", tag):
+                node = {"t": "LineBreak"}
+            else:
+                continue  # other tags (span, u, font, ...) are dropped, their content stays
+        elif t in ("Emph", "Strong", "Strikeout", "Superscript", "Subscript", "SmallCaps", "Underline"):
+            node = {"t": t, "c": _protect_inlines(c)}
+        elif t in ("Quoted",):
+            node = {"t": t, "c": [c[0], _protect_inlines(c[1])]}
+        elif t == "Span":
+            node = {"t": t, "c": [c[0], _protect_inlines(c[1])]}
+        elif t == "Note":
+            node = {"t": t, "c": _protect_blocks(c)}
+        out.append(node)
+    return out
+
+
+def _fenced_code(attr, code):
+    longest = max([len(run) for run in re.findall(r"`+", code)] + [2])
+    fence = "`" * (longest + 1)
+    info = attr[1][0] if attr[1] else ""
+    info = CODE_INFO_MAP.get(info.lower(), info)
+    return RawBlock("markdown", "%s%s\n%s\n%s" % (fence, info, code, fence))
+
+
+def _protect_blocks(blocks):
+    out = []
+    for node in blocks:
+        t, c = node.get("t"), node.get("c")
+        if t in ("Para", "Plain"):
+            node = {"t": t, "c": _protect_inlines(c, at_line_start=True)}
+        elif t == "Header":
+            node = {"t": t, "c": [c[0], c[1], [x for x in c[2] if x.get("t") != "RawInline"]]}
+        elif t == "CodeBlock":
+            # indented code blocks are parsed as DokuWiki syntax by the plugin, fenced ones are not
+            node = _fenced_code(c[0], c[1])
+        elif t == "RawBlock" and c[0] == "html":
+            continue  # <div>, <center>, ... tags; their content is parsed as separate blocks
+        elif t == "BlockQuote":
+            node = {"t": t, "c": _protect_blocks(c)}
+        elif t == "BulletList":
+            node = {"t": t, "c": [_protect_blocks(item) for item in c]}
+        elif t == "OrderedList":
+            node = {"t": t, "c": [c[0], [_protect_blocks(item) for item in c[1]]]}
+        elif t == "DefinitionList":
+            # GFM has no definition lists (Pandoc would write HTML): bold term, then the definitions
+            for term, definitions in c:
+                out.append(Para([Strong(_protect_inlines(term))]))
+                for definition in definitions:
+                    out.extend(_protect_blocks(definition))
+            continue
+        elif t == "Div":
+            out.extend(_protect_blocks(c[1]))
+            continue
+        elif t == "Table":
+            node = _protect_table(node)
+        out.append(node)
+    return out
+
+
+def _protect_table(node):
+    """ Protect the text in all table cells (a literal '|' in a cell would end the cell in DokuWiki) """
+    def cells(rows):
+        for row in rows:
+            for cell in row[1]:
+                cell[4] = _protect_blocks(cell[4])
+    attr, caption, colspecs, head, bodies, foot = node["c"]
+    cells(head[1])
+    for body in bodies:
+        cells(body[2])
+        cells(body[3])
+    cells(foot[1])
+    return node

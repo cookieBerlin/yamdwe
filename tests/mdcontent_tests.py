@@ -94,6 +94,48 @@ class ConversionTest(unittest.TestCase):
                 mdcontent.check_pandoc()
 
 
+class DokuwikiSyntaxProtectionTest(unittest.TestCase):
+    """ The commonmark plugin lets DokuWiki parse the converted text, so DokuWiki markup must stay literal """
+
+    def test_protect_text(self):
+        self.assertEqual(mdcontent.protect_text("__so__"), r"%%\_\_so\_\_%%")
+        self.assertEqual(mdcontent.protect_text("a%%b"), r"<nowiki>a\%\%b</nowiki>")
+
+    def test_markup_in_text_is_wrapped(self):
+        for text in ("__x__", "a//b", "[[x", "x]]", "{{x", "((x", "~~x", "x\\\\", "a|b", "<nowiki>''x''</nowiki>", "a==b"):
+            with self.subTest(text=text):
+                self.assertIn("%%", convert("word " + text + " word"))
+
+    def test_harmless_text_is_not_wrapped(self):
+        self.assertEqual(convert("Plain text, C:\\Data, 100% done.").strip(), "Plain text, C:\\Data, 100% done.")
+
+    def test_paragraph_start(self):
+        self.assertEqual(convert("^ caret").strip(), r"%%\^%% caret")
+        self.assertEqual(convert("x ^ caret").strip(), r"x %%\^%% caret")  # '^' in text is wrapped anyway
+        self.assertEqual(convert("---- line").strip(), r"%%\-\-\-\-%% line")
+
+    def test_headings_and_link_labels_are_not_wrapped(self):
+        self.assertEqual(convert("== A __b__ ==").strip(), r"## A \_\_b\_\_")
+        self.assertEqual(convert("[[Page|a__b <code>c</code>]]").strip(), r"[a\_\_b c](:page)")
+
+    def test_code_blocks_are_fenced(self):
+        self.assertEqual(convert("<pre>\n[[x]]\n</pre>").strip(), "```\n[[x]]\n```")
+        self.assertEqual(convert('<syntaxhighlight lang="html"><b>x</b></syntaxhighlight>').strip(), "```html5\n<b>x</b>\n```")
+        self.assertEqual(convert("<pre>a ``` b</pre>").strip(), "````\na ``` b\n````")
+
+    def test_raw_html(self):
+        self.assertEqual(convert("<s>a</s> <u>b</u> <span>c</span> <sup>d</sup> e<br>f").strip(), "<del>a</del> b c <sup>d</sup> e\\\nf")
+        self.assertEqual(convert('<div class="x">\ntext\n</div>').strip(), "text")
+
+    def test_definition_list(self):
+        self.assertEqual(convert(";Term\n:Text").strip(), "**Term**\n\nText")
+
+    def test_table_cells(self):
+        out = convert("{|\n! A !! B\n|-\n| x|y || __z__\n|}")
+        self.assertIn(r"%%x\|y%%", out)
+        self.assertIn(r"%%\_\_z\_\_%%", out)
+
+
 class ExporterMarkdownTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory(dir=HERE, prefix=".test-")
