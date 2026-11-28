@@ -110,7 +110,7 @@ In a MediaWiki that is not in English, links to files, images and categories use
 
     yamdwe.py --link_mapping Datei=File --link_mapping Bild=Image --link_mapping Kategorie=Category MEDIAWIKI_API_URL DOKUWIKI_ROOT_PATH
 
-There are no default mappings.
+There are no default mappings. Only the prefix right after `[[` is replaced, case-insensitively like in MediaWiki, so several links on one line and links like `[[:Kategorie:Foo]]` (a link to the category page) are converted too.
 
 ### Changes to the imported history
 

@@ -372,6 +372,29 @@ class MainPageTest(TempDirTestCase):
         self.assertIn("Welcome", self.read(root, "pages", "main_page.txt"))
 
 
+class Pmw2dwTest(unittest.TestCase):
+    def converter(self, link_mappings=None):
+        import pmw2dw
+        args = pmw2dw.pmw2dw_args()
+        args.link_mappings = link_mappings or {}
+        return pmw2dw.pmw2dw_converter(args)
+
+    def test_several_links_on_one_line(self):
+        conv = self.converter({"Datei": "File", "Kategorie": "Category"})
+        self.assertEqual(conv.replace_links("[[Datei:a.png]] and [[Datei:b.png|Picture]] [[Kategorie:X]]"),
+                         "[[File:a.png]] and [[File:b.png|Picture]] [[Category:X]]")
+
+    def test_prefix_only_at_link_start_case_insensitive(self):
+        conv = self.converter({"Datei": "File", "Kategorie": "Category"})
+        self.assertEqual(conv.replace_links("[[datei:a.png]] [[ Datei : b.png]] [[:Kategorie:X]] [[My Datei:c]]"),
+                         "[[File:a.png]] [[ File: b.png]] [[:Category:X]] [[My Datei:c]]")
+
+    def test_table_style_is_not_greedy(self):
+        conv = self.converter()
+        content = conv.separate_tables("{|\n| '''a''' and '''b''' or ''c'' and ''d''\n|}")
+        self.assertEqual(conv.join_tables_back_in(content), "{|\n| **a** and **b** or //c// and //d//\n|}")
+
+
 class InvalidateCacheTest(TempDirTestCase):
     def test_touches_local_php(self):
         root = make_dokuwiki_root(self.tmp)

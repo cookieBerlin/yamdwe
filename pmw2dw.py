@@ -38,8 +38,10 @@ class pmw2dw_converter():
 		# For fixing ArticleLinks into ImageLinks or CategoryLinks
 		self.link_maps: list[tuple[re.Pattern, str]] = []
 		for in_txt, out_txt in args.link_mappings.items():
-			regex_pattern: re.Pattern = re.compile(r"\[\[" + in_txt + r":(.+)\]\]")
-			replacement: str = "[[" + out_txt + ":" + r"\1" + "]]"
+			# Only the prefix right after '[[' is replaced (also '[[:Prefix:...]]', which links to e.g. a category
+			# page instead of categorizing). MediaWiki namespace names are case-insensitive.
+			regex_pattern: re.Pattern = re.compile(r"\[\[(\s*:?\s*)" + re.escape(in_txt) + r"\s*:", re.IGNORECASE)
+			replacement: str = "[[" + r"\1" + out_txt.replace("\\", "\\\\") + ":"
 			self.link_maps.append( (regex_pattern, replacement) )
 		# For use of our methods
 		self.case_id: str = ""
@@ -61,7 +63,8 @@ class pmw2dw_converter():
 			prev_end = end
 			table: str = content[start:end]
 			for repl in self.args.in_table_style_replacements:
-				pattern = repl[0] + '(.+)' + repl[0]
+				# non-greedy, so '''a''' and '''b''' are two bold parts and not one
+				pattern = re.escape(repl[0]) + '(.+?)' + re.escape(repl[0])
 				replacement = repl[1] + r'\1' + repl[1]
 				table = re.sub(pattern, replacement, table)
 			# Tables may also contain templates
