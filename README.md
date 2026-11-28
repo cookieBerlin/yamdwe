@@ -10,7 +10,7 @@ This is a hacked-together version that was able to convert part of a Mediawiki t
 # Features
 
 * Exports and recreates full revision history of all pages, including author information for correct attribution. The size change shown for each revision is the change in bytes of the converted Dokuwiki page.
-* Exports images and maintains modification dates (but not past revisions of an image.)
+* Exports images and maintains modification dates. Past revisions of an image are kept when the images are copied from MediaWiki's `images/` directory (`--images_dir`).
 * Can optionally export user accounts to the default dokuiwiki "basicauth" format (see below.)
 * Parses MediaWiki syntax using the [mwlib library](http://mwlib.readthedocs.org/en/latest/index.html) (as used by Wikipedia), so can convert most pages very cleanly - minimal manual cleanup.
 * Syntax support includes: tables, image embeds, code blocks.
@@ -53,6 +53,7 @@ To run the tests:
     .venv/bin/python -m unittest exporter_tests
     .venv/bin/python -m unittest names_tests
     .venv/bin/python -m unittest mediawiki_dump_tests
+    .venv/bin/python -m unittest mediawiki_images_tests
 
 `names_tests` also compares the page name cleaning with Dokuwiki's own PHP code if PHP is installed and `DOKUWIKI_SRC` points to an unpacked Dokuwiki release; otherwise that test is skipped:
 
@@ -86,7 +87,16 @@ Then run yamdwe with the dump file (`.xml`, `.xml.gz` or `.xml.bz2`):
 
     yamdwe.py dump.xml DOKUWIKI_ROOT_PATH
 
-Like the API export, only the main namespace (0) is imported by default; `--dump_namespaces 0,2,4` imports more MediaWiki namespaces. The main page title is taken from the dump's `<siteinfo><base>` URL. The dump contains no image files, so images are only exported with `--partial_images`. Revisions hidden in MediaWiki are handled like with the API (see "Changes to the imported history").
+Like the API export, only the main namespace (0) is imported by default; `--dump_namespaces 0,2,4` imports more MediaWiki namespaces. The main page title is taken from the dump's `<siteinfo><base>` URL. The dump contains no image files, so images are exported with `--images_dir` (see below) or `--partial_images`. Revisions hidden in MediaWiki are handled like with the API (see "Changes to the imported history").
+
+### Images from MediaWiki's images/ directory
+
+By default yamdwe downloads the current version of each image via the API. With a copy of MediaWiki's `images/` directory, `--images_dir` copies all images **including their old versions** instead (also together with an XML dump):
+
+    rsync -a mediawiki-server:/path/to/mediawiki/images/ images/
+    yamdwe.py --images_dir images/ dump.xml DOKUWIKI_ROOT_PATH
+
+Keep the file modification times when copying (`rsync -a`, `cp -p`): the upload time of the first version of each file comes from them. The upload times of all later versions come from the names of the archived files (`images/archive/.../<timestamp>!<name>`), which record when a version was replaced. `thumb/`, `temp/` and `deleted/` are ignored. Each version is stored like Dokuwiki does it: the current file in `data/media/`, every version in `data/media_attic/` and one line per version in `data/media_meta/<name>.changes`. Files without an extension keep only their current version.
 
 ### Page names
 

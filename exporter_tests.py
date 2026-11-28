@@ -136,12 +136,16 @@ class ExporterImagesTest(TempDirTestCase):
         with open(os.path.join(root, "data", "media_meta", "file", "logo.png.changes"),
                   encoding="utf-8", newline="") as f:
             line = f.read()
-        self.assertTrue(line.endswith("\r\n"))
-        self.assertEqual(line.rstrip("\r\n").split("\t")[1:], ["::1", "C", "file:logo.png", "", "created"])
-        # the aggregated file must keep the original CRLF line ending
+        # one LF terminated line with all 8 fields, like Dokuwiki writes it (it only strips "\n" when parsing)
+        timestamp = dokuwiki.get_timestamp(image)
+        self.assertEqual(line, "\t".join([str(timestamp), "::1", "C", "file:logo.png", "", "created", "", "9"]) + "\n")
         with open(os.path.join(root, "data", "media_meta", "_media.changes"),
                   encoding="utf-8", newline="") as f:
             self.assertEqual(f.read(), line)
+        attic = os.path.join(root, "data", "media_attic", "file", "logo.%d.png" % timestamp)
+        with open(attic, "rb") as f:
+            self.assertEqual(f.read(), b"\x89PNG data")
+        self.assertEqual(int(os.path.getmtime(os.path.join(root, "data", "media", "file", "logo.png"))), timestamp)
 
 
 class HiddenRevisionsTest(TempDirTestCase):

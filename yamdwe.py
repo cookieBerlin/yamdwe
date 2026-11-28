@@ -12,7 +12,7 @@ Copyright (C) 2014 Angus Gratton
 Licensed under New BSD License as described in the file LICENSE.
 """
 import argparse, sys, getpass, datetime, json
-import mediawiki, mediawiki_dump, dokuwiki, wikicontent
+import mediawiki, mediawiki_dump, mediawiki_images, dokuwiki, wikicontent
 
 def main():
     # the wikicontent code (that uses visitor module) tends to recurse quite deeply for complex pages
@@ -63,16 +63,22 @@ def main():
     exporter.write_pages(pages, None if args.keep_main_page_name else mainpage)
 
     # Bring over images
-    if args.partial_images:
+    if args.images_dir:
+        images = mediawiki_images.scan_images(args.images_dir, args.verbose)
+        print("Found %d images in %s to export..." % (len(images), args.images_dir))
+        exporter.write_local_images(images, canonical_file)
+        images = None
+    elif args.partial_images:
         with open(args.partial_images, mode='r', encoding="utf-8") as f:
             images = json.load(f)
     elif from_dump:
-        print("The XML dump contains no image files, use --partial_images to export images.")
+        print("The XML dump contains no image files, use --images_dir or --partial_images to export images.")
         images = []
     else:
         images = importer.get_all_images()
-    print("Found %d images to export..." % len(images))
-    exporter.write_images(images, canonical_file, args.http_user, args.http_pass)
+    if images is not None:
+        print("Found %d images to export..." % len(images))
+        exporter.write_images(images, canonical_file, args.http_user, args.http_pass)
 
     # fix permissions on data directory if possible
     exporter.fixup_permissions()
@@ -123,6 +129,7 @@ arguments.add_argument('--wiki_pass', help="Mediawiki login password (if --wiki_
 #    arguments.add_argument('--wiki_domain', help="Mediawiki login domain (needs a non-standard simplemediawiki library)")
 arguments.add_argument('-v', '--verbose',help="Print verbose progress and error messages", action="store_true")
 arguments.add_argument('--partial_pages', help="Read this file for the page data instead of getting all_pages from the mediawiki")
+arguments.add_argument('--images_dir', metavar='DIR', help="Copy images with all their old versions from a copy of MediaWiki's images/ directory instead of downloading the current versions (keep file modification times when copying it, e.g. rsync -a)")
 arguments.add_argument('--partial_images', help="Read this file for the image data instead of getting all_images from the mediawiki")
 arguments.add_argument('--template_replacements', metavar='JSON_FILE', help="JSON file with one object mapping MediaWiki template strings to their replacements (default: templates are not replaced)")
 arguments.add_argument('--link_mapping', metavar='LOCAL=CANONICAL', action='append', help="Rename a localized link prefix to its canonical name before conversion, e.g. Datei=File, Bild=Image, Kategorie=Category (can be given several times)")

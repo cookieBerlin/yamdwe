@@ -88,34 +88,87 @@ class Exporter(object):
         Images are all written to the file_namespace specified (file: by default), to match mediawiki.
         """
         auth=None if http_user is None else HTTPBasicAuth(http_user, http_pass)
-        file_namespace = self.ns_prefix + file_namespace.lower()
-        filedir = os.path.join(self.data, "media", *file_namespace.split(":"))
-        ensure_directory_exists(filedir)
-        filemeta = os.path.join(self.data, "media_meta", *file_namespace.split(":"))
-        ensure_directory_exists(filemeta)
+        seen = set()
         for image in images:
+            name = self._media_name(image['name'], seen)
+            if not name:
+                continue
             # download the image from the Mediawiki server
             print("Downloading %s... (%s)" % (image['name'], image['url']))
             r = requests.get(image['url'], auth=auth)
-            # write the actual image out to the data/file directory
-            name = make_dokuwiki_pagename(image['name'])
-            if not name:
-                print("WARNING: Skipping image '%s', its name is empty after cleaning" % image['name'])
-                continue
-            filename = names.encode_fn(name)
-            imagepath = os.path.join(filedir, filename)
-            with open(imagepath, "wb") as f:
-                f.write(r.content)
-            # set modification time appropriately
-            timestamp = get_timestamp(image)
-            os.utime(imagepath, (timestamp,timestamp))
-            # write a .changes file out to the media_meta/file directory
-            changepath = os.path.join(filemeta, "%s.changes" % filename)
-            with open(changepath, "w", encoding="utf-8", newline="") as f:
-                fields = (str(timestamp), "::1", "C", "%s:%s"%(file_namespace,name), "", "created")
-                f.write(u"\t".join(fields) + "\r\n")
+            self._write_media(file_namespace, name, [(get_timestamp(image), r.content)])
         # aggregate all the new changes to the media_meta/_media.changes file
         self._aggregate_changes(os.path.join(self.data, "media_meta"), "_media.changes")
+
+    def write_local_images(self, images, file_namespace):
+        """
+        Write images read from a copy of Mediawiki's images/ directory (see mediawiki_images.scan_images),
+        including all old versions, to the file_namespace (file: by default).
+        """
+        seen = set()
+        for image in images:
+            name = self._media_name(image['name'], seen)
+            if not name:
+                continue
+            print("Copying %s (%d versions)..." % (image['name'], len(image['versions'])))
+            versions = []
+            for version in image['versions']:
+                with open(version['path'], "rb") as f:
+                    versions.append((version['timestamp'], f.read()))
+            self._write_media(file_namespace, name, versions)
+        self._aggregate_changes(os.path.join(self.data, "media_meta"), "_media.changes")
+
+    def _media_name(self, mediawiki_name, seen):
+        """ Cleaned Dokuwiki media name, or None (with a warning) if it is empty or already used """
+        name = make_dokuwiki_pagename(mediawiki_name)
+        if not name:
+            print("WARNING: Skipping image '%s', its name is empty after cleaning" % mediawiki_name)
+            return None
+        if name in seen:
+            print("WARNING: Skipping image '%s', another image already has the Dokuwiki name '%s'" % (mediawiki_name, name))
+            return None
+        seen.add(name)
+        return name
+
+    def _write_media(self, file_namespace, name, versions):
+        """
+        Write one media file with its versions [(unix timestamp, bytes), ...] oldest first, like Dokuwiki stores them:
+        the current version in data/media/, every version in data/media_attic/ (<name>.<timestamp>.<ext>) and
+        one line per version in data/media_meta/<name>.changes. The current file's mtime is the last
+        changelog date, otherwise Dokuwiki would treat it as an external edit.
+        """
+        media_id = "%s%s:%s" % (self.ns_prefix, file_namespace.lower(), name)
+        id_path = media_id.replace(":", "/")
+        base, ext = os.path.splitext(id_path)
+        changes = []
+        prev_size = 0
+        prev_timestamp = None
+        for index, (timestamp, data) in enumerate(versions):
+            # Dokuwiki identifies revisions by their timestamp, so they must be unique and increasing
+            if prev_timestamp is not None and timestamp <= prev_timestamp:
+                timestamp = prev_timestamp + 1
+            prev_timestamp = timestamp
+            if ext:
+                atticpath = os.path.join(self.data, "media_attic", names.encode_fn("%s.%d%s" % (base, timestamp, ext)))
+                self._write_file(atticpath, data, timestamp)
+            fields = (str(timestamp), "::1", "C" if index == 0 else "E", media_id, "",
+                      "created" if index == 0 else "", "", str(len(data) - prev_size))
+            changes.append("\t".join(fields) + "\n")
+            prev_size = len(data)
+        if not ext:
+            print("WARNING: '%s' has no file extension, its old versions are not kept" % media_id)
+        self._write_file(os.path.join(self.data, "media", names.encode_fn(id_path)), versions[-1][1], prev_timestamp)
+        changespath = os.path.join(self.data, "media_meta", names.encode_fn(id_path) + ".changes")
+        ensure_directory_exists(os.path.dirname(changespath))
+        with open(changespath, "w", encoding="utf-8", newline="") as f:
+            f.writelines(changes)
+
+    @staticmethod
+    def _write_file(path, data, timestamp):
+        ensure_directory_exists(os.path.dirname(path))
+        with open(path, "wb") as f:
+            f.write(data)
+        os.utime(path, (timestamp, timestamp))
 
     def _convert_page(self, page):
         """ Convert the supplied mediawiki page to a Dokuwiki page """
@@ -205,6 +258,7 @@ class Exporter(object):
                 with open(os.path.join(root,changesfile), "r", encoding="utf-8", newline="") as f:
                     lines += f.readlines()
         lines = sorted(lines, key=lambda r: int(r.split("\t")[0]))
+        ensure_directory_exists(metadir)
         with open(os.path.join(metadir, aggregate), "w", encoding="utf-8", newline="") as f:
             f.writelines(lines)
 
