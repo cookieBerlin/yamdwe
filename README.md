@@ -105,6 +105,8 @@ With the default `deaccent = 1`, accented characters are replaced (`ü` → `ue`
 
 Pages whose name is empty after cleaning (e.g. `!!!`) are skipped with a warning.
 
+Links are written with absolute page ids: an id without a namespace gets a leading `:` (`[[:page]]`, `[text](:page)`), because Dokuwiki resolves ids without `:` relative to the namespace of the current page, so a link from `projects:foo` to `[[page]]` would point to `projects:page`.
+
 ### Markdown output
 
 By default the pages are written in Dokuwiki syntax. With `--format markdown` every revision is written as Markdown for the Dokuwiki [commonmark plugin](https://github.com/clockoon/dokuwiki-plugin-commonmark):

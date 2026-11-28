@@ -325,9 +325,15 @@ class NamespaceTest(TempDirTestCase):
         with open(os.path.join(self.root, "data", "media_meta", "_media.changes"), encoding="utf-8") as f:
             self.assertEqual(f.read().split("\t")[3], "intern:file:logo.png")
 
+    def test_links_are_absolute(self):
+        # DokuWiki resolves ids without ':' relative to the namespace of the current page
+        import wikicontent
+        out = wikicontent.convert_pagecontent("projects:foo", "[[Other Page]] [[#Local]] [[Sub/Page]]").strip()
+        self.assertEqual(out, "[[:other_page]] [[#Local]] [[sub:page]]")
+
     def test_no_namespace_unchanged(self):
         import wikicontent
-        self.assertEqual(wikicontent.convert_pagecontent("x", "[[Main Page]]").strip(), "[[main_page]]")
+        self.assertEqual(wikicontent.convert_pagecontent("x", "[[Main Page]]").strip(), "[[:main_page]]")
 
 
 class MainPageTest(TempDirTestCase):

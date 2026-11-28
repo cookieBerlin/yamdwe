@@ -321,6 +321,10 @@ def convert_internal_link(mw_target, context):
     if len(page):
         page = dokuwiki.make_dokuwiki_pagename(page)
         page = context["namespace_prefix"] + context["page_ids"].get(page, page)
+        if page and ":" not in page:
+            # DokuWiki resolves ids without ':' relative to the current namespace ("auto-relative"),
+            # a leading ':' makes them absolute
+            page = ":" + page
     if anchor is not None:
         page = page + "#" + dokuwiki.make_dokuwiki_heading_id(anchor)
     return page

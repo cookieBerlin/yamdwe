@@ -13,7 +13,7 @@ this section has an anchor link formatted as Mediawiki formats them. [[#Section_
 ====== Section C ======
 
 
-this section has a page link with a plaintext anchor component [[page#Section_C]]
+this section has a page link with a plaintext anchor component [[:page#Section_C]]
 
 
 ====== Section D & complex Noteworthiness ======
@@ -25,7 +25,7 @@ this section has a page link with a complex anchor component [[#Section_D_comple
 ===== Bork bork =====
 
 
-this subsection has a page link with a mediawiki-formatted anchor component. [[page#Section_C]]
+this subsection has a page link with a mediawiki-formatted anchor component. [[:page#Section_C]]
 
 
 ===== SectionHeaderWithUppercaseLetters E =====
