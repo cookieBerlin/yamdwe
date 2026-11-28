@@ -77,6 +77,14 @@ MediaWiki templates (`{{...}}`) are not expanded. To replace template strings be
 
 Without the option no templates are replaced. If the given file does not exist, yamdwe stops with an error.
 
+### Localized link prefixes
+
+In a MediaWiki that is not in English, links to files, images and categories use localized prefixes (e.g. `[[Datei:...]]` in German). Map them to the canonical English prefixes so they are converted as image or category links instead of page links. `--link_mapping LOCAL=CANONICAL` can be given several times:
+
+    yamdwe.py --link_mapping Datei=File --link_mapping Bild=Image --link_mapping Kategorie=Category MEDIAWIKI_API_URL DOKUWIKI_ROOT_PATH
+
+There are no default mappings.
+
 ### Running the export
 
 If installation goes well it should print the names of pages and images as it is exporting, and finally print "Done". This process can be slow, and can load up the Mediawiki server for large wikis.

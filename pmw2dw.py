@@ -15,8 +15,9 @@ class pmw2dw_args():
 	in_table_style_replacements: list[tuple[str, str]] = [("'''", "**"), ("''", "//")]  # '''
 	# Other replacements to make within the mediawiki content
 	other_html_replacements: list[tuple[str, str]] = [("<BR>", r"\\ "), ("<BR/>", r"\\ "), ("<BR />", r"\\ "), ("<U>", "__"), ("</U>", "__")]
-	# What internal link types need to be renamed
-	link_mappings: dict[str, str] = { "Kuva": "Image", "Tiedosto": "File", "Luokka": "Category" }
+	# What localized internal link prefixes need to be renamed to their canonical (English) names,
+	# e.g. { "Datei": "File", "Bild": "Image", "Kategorie": "Category" } (set with the --link_mapping option)
+	link_mappings: dict[str, str] = {}
 	#   These are probably fine as is
 	# Special markers to denote where the mediawiki table strings go
 	tables_start_marker: str = '<__pmw2dw_table>'

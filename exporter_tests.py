@@ -166,6 +166,32 @@ class TemplateReplacementsTest(TempDirTestCase):
         self.assertIn("missing.json", str(ctx.exception))
 
 
+class LinkMappingTest(TempDirTestCase):
+    def export(self, text, **kwargs):
+        root = make_dokuwiki_root(self.tmp)
+        page = {"title": "L", "revisions": [
+            {"timestamp": "2020-01-01T10:00:00Z", "user": "Bob", "comment": "", "size": 1, "*": text}]}
+        with mock.patch("builtins.print"):
+            dokuwiki.Exporter(root, **kwargs).write_pages([page])
+        with open(os.path.join(root, "data", "pages", "l.txt"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_no_default_mappings(self):
+        # the Finnish defaults of the fork must be gone
+        self.assertIn("[[kuva:x.png]]", self.export("[[Kuva:x.png]]"))
+
+    def test_localized_file_link_becomes_image(self):
+        self.assertEqual(self.export("[[Datei:x.png]]", link_mappings={"Datei": "File"}).strip(), "{{file:x.png}}")
+
+    def test_parse_link_mappings(self):
+        import yamdwe
+        self.assertEqual(yamdwe.parse_link_mappings(["Datei=File", " Bild = Image "]), {"Datei": "File", "Bild": "Image"})
+        self.assertEqual(yamdwe.parse_link_mappings(None), {})
+        for bad in ("Datei", "=File", "Datei="):
+            with self.assertRaises(RuntimeError):
+                yamdwe.parse_link_mappings([bad])
+
+
 class InvalidateCacheTest(TempDirTestCase):
     def test_touches_local_php(self):
         root = make_dokuwiki_root(self.tmp)
