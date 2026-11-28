@@ -1,0 +1,25 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies into a virtual environment
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+      # Running yamdwe itself only confirms the main program imports correctly
+      - name: yamdwe --help
+        run: .venv/bin/python yamdwe.py --help
+      - name: Conversion tests
+        run: .venv/bin/python wikicontent_tests.py
+      - name: Unit tests
+        run: .venv/bin/python -m unittest exporter_tests
