@@ -30,6 +30,7 @@ Yamdwe has now been used successfully on many wikis of various sizes. If you've 
 * [requests module](http://docs.python-requests.org/en/latest/)
 * [mwlib module](http://mwlib.readthedocs.org/en/latest/index.html) 0.19
 * simplemediawiki is bundled as `simplemediawiki.py` (the PyPI release only supports Python 2)
+* For the Markdown output: [pypandoc_binary](https://pypi.org/project/pypandoc-binary/), which ships the [Pandoc](https://pandoc.org) program, and [pandocfilters](https://pypi.org/project/pandocfilters/) (both in `requirements.txt`)
 * A Dokuwiki installation from 2020 or newer as the target (yamdwe reads its character tables from `inc/Utf8/tables/`, see "Page names" below)
 
 ## If exporting users is required
@@ -54,6 +55,7 @@ To run the tests:
     .venv/bin/python -m unittest names_tests
     .venv/bin/python -m unittest mediawiki_dump_tests
     .venv/bin/python -m unittest mediawiki_images_tests
+    .venv/bin/python -m unittest mdcontent_tests
 
 `names_tests` also compares the page name cleaning with Dokuwiki's own PHP code if PHP is installed and `DOKUWIKI_SRC` points to an unpacked Dokuwiki release; otherwise that test is skipped:
 
@@ -105,6 +107,20 @@ Page, media and user names are cleaned exactly like Dokuwiki's `cleanID()` does 
 With the default `deaccent = 1`, accented characters are replaced (`ü` → `ue`, `ß` → `ss`, `é` → `e`), e.g. `Zürich Café` becomes `zuerich_cafe`. `--deaccent 0` (keep accents), `1` (replace them) or `2` (romanize) overrides the configured setting. With `deaccent = 0`, names keep their accents and the files on disk are URL-encoded like Dokuwiki does it (`fnencode = url`). `fnencode = safe` is not supported for non-ASCII names.
 
 Pages whose name is empty after cleaning (e.g. `!!!`) are skipped with a warning.
+
+### Markdown output
+
+By default the pages are written in Dokuwiki syntax. With `--format markdown` every revision is written as Markdown for the Dokuwiki [commonmark plugin](https://github.com/clockoon/dokuwiki-plugin-commonmark):
+
+    yamdwe.py --format markdown --namespace intern dump.xml DOKUWIKI_ROOT_PATH
+
+* Pandoc converts the MediaWiki text, yamdwe rewrites wiki links and images to Dokuwiki ids (`[text](intern:page)`, `![alt](intern:file:logo.png?100)`), cleaned with the same rules as the page names. Page ids without a namespace are written as absolute ids (`:page`), because Dokuwiki resolves ids without `:` relative to the current namespace.
+* `[[Media:...]]` and `[[:File:...]]` become media links (`?linkonly`), categories are dropped, `<references />` is removed (footnotes are written as Markdown footnotes).
+* If the plugin's `force_commonmark` setting is off, add `--markdown_marker`: every revision then starts with `<!DOCTYPE markdown>`.
+* Template replacements and `--link_mapping` work as in the Dokuwiki output; the other Dokuwiki specific rewrites (kept tables, `**`/`//`, `<BR>`) are not used.
+* yamdwe uses the Pandoc binary bundled with `pypandoc_binary`, not a system Pandoc, so the result does not depend on the installed Pandoc version (3.1 or newer is required).
+
+The markdowku and mdpage plugins are **not supported**: markdowku crashes on current Dokuwiki releases, mdpage is abandoned.
 
 ### Template replacements
 

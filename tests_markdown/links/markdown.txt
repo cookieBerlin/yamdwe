@@ -1,0 +1,8 @@
+- [Zürich Café](:zuerich_cafe)
+- [our project](projects:foo_bar)
+- [Contact](:zuerich_cafe#Contact_Details)
+- [\#Section](#Section)
+- [Main Page](:start)
+- [CCC Berlin](https://berlin.ccc.de)
+- ![Download the plan](file:plan.pdf?linkonly)
+- ![Logo.png](file:logo.png?linkonly)

@@ -1,0 +1,8 @@
+* [[Zürich Café]]
+* [[Projects/Foo Bar|our project]]
+* [[Zürich Café#Contact Details|Contact]]
+* [[#Section]]
+* [[Main Page]]
+* [https://berlin.ccc.de CCC Berlin]
+* [[Media:Plan.pdf|Download the plan]]
+* [[:File:Logo.png]]

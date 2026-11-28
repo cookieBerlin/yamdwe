@@ -26,6 +26,7 @@ jobs:
           .venv/bin/python -m unittest exporter_tests
           .venv/bin/python -m unittest mediawiki_dump_tests
           .venv/bin/python -m unittest mediawiki_images_tests
+          .venv/bin/python -m unittest mdcontent_tests
       # names.py is a port of Dokuwiki's cleanID(); compare it with the real PHP code of a Dokuwiki release
       - name: Download Dokuwiki release for the name parity test
         run: |

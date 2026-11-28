@@ -1,0 +1,5 @@
+![The logo](file:logo_new.png?100)
+
+![Photo.jpg](file:photo.jpg?200x100)
+
+Inline ![Icon.png](file:icon.png?16) in the text.

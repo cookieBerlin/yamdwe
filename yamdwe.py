@@ -37,7 +37,8 @@ def main():
         if not args.mediawiki.endswith("api.php"):
             print("WARNING: Mediawiki URL does not end in 'api.php'... This has to be the URL of the Mediawiki API, not just the wiki. If you can't export anything, try adding '/api.php' to the wiki URL.")
         importer = mediawiki.Importer(args.mediawiki, args.http_user, args.http_pass, args.wiki_user, args.wiki_pass, args.verbose, args.query_delay)
-    exporter = dokuwiki.Exporter(args.dokuwiki, args.template_replacements, parse_link_mappings(args.link_mapping), args.mark_last_revision, args.namespace, args.deaccent)
+    exporter = dokuwiki.Exporter(args.dokuwiki, args.template_replacements, parse_link_mappings(args.link_mapping), args.mark_last_revision, args.namespace, args.deaccent,
+                                args.format, args.markdown_marker)
 
     # Set the wikicontent's definition of File: and Image: prefixes (varies by language settings)
     canonical_file, aliases = importer.get_file_namespaces()
@@ -136,6 +137,8 @@ arguments.add_argument('--link_mapping', metavar='LOCAL=CANONICAL', action='appe
 arguments.add_argument('--add_export_note', action="store_true", help="Add an extra revision by user 'yamdwe' to the main page with a note about the export (default: history is left unchanged)")
 arguments.add_argument('--mark_last_revision', action="store_true", help="Append '%s' to the comment of each page's current revision (default: comments are left unchanged)" % dokuwiki.LAST_REVISION_MARK.strip())
 arguments.add_argument('--namespace', metavar='NAMESPACE', help="Put all pages, media and internal links under this Dokuwiki namespace, e.g. 'intern' (default: root namespace)")
+arguments.add_argument('--format', choices=dokuwiki.OUTPUT_FORMATS, default="dokuwiki", help="Output syntax of the pages: 'dokuwiki' (default) or 'markdown' for the Dokuwiki commonmark plugin (https://github.com/clockoon/dokuwiki-plugin-commonmark). The markdowku and mdpage plugins are not supported (markdowku crashes on current Dokuwiki, mdpage is abandoned).")
+arguments.add_argument('--markdown_marker', action="store_true", help="With --format markdown: start every revision with '<!DOCTYPE markdown>'. Needed if the commonmark plugin's force_commonmark setting is off (default: no marker)")
 arguments.add_argument('--keep_main_page_name', action="store_true", help="Keep the converted name of the MediaWiki main page (default: it becomes the start page of the target namespace, e.g. 'intern:start', and links to it are rewritten)")
 arguments.add_argument('--deaccent', type=int, choices=[0, 1, 2], help="Override Dokuwiki's 'deaccent' setting for page names: 0 keep accents, 1 replace them (ü -> ue), 2 romanize (default: read from the Dokuwiki configuration)")
 arguments.add_argument('--dump_namespaces', metavar='NUMBERS', default="0", help="With an XML dump: comma separated MediaWiki namespace numbers to import (default: 0, the main namespace, like the API export)")

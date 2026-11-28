@@ -8,13 +8,14 @@ Licensed under New BSD License as described in the file LICENSE.
 """
 import os, os.path, gzip, re, requests, calendar
 from requests.auth import HTTPBasicAuth
-import wikicontent
+import wikicontent, mdcontent
 import simplemediawiki
 import names
 from pmw2dw import pmw2dw_args, pmw2dw_converter
 
 class Exporter(object):
-    def __init__(self, rootpath, template_replacements=None, link_mappings=None, mark_last_revision=False, namespace=None, deaccent=None):
+    def __init__(self, rootpath, template_replacements=None, link_mappings=None, mark_last_revision=False, namespace=None, deaccent=None,
+                 output_format="dokuwiki", markdown_marker=False):
         """
         rootpath: root of the Dokuwiki installation
         template_replacements: optional path to a JSON file mapping MediaWiki template strings to replacements
@@ -22,8 +23,17 @@ class Exporter(object):
         mark_last_revision: append " + move from mediawiki to dokuwiki" to the comment of each page's current revision
         namespace: optional Dokuwiki namespace (e.g. "intern") that all pages, media and links are put under
         deaccent: override the Dokuwiki 'deaccent' setting (0, 1 or 2) used to clean page names
+        output_format: "dokuwiki" (Dokuwiki syntax via mwlib) or "markdown" (for the Dokuwiki commonmark plugin, via Pandoc)
+        markdown_marker: with "markdown", start every revision with '<!DOCTYPE markdown>' (needed if the commonmark
+                         plugin's force_commonmark setting is off)
         """
+        if output_format not in OUTPUT_FORMATS:
+            raise RuntimeError("Unknown output format '%s' (supported: %s)" % (output_format, ", ".join(OUTPUT_FORMATS)))
         self.mark_last_revision = mark_last_revision
+        self.output_format = output_format
+        self.markdown_marker = markdown_marker
+        if output_format == "markdown":
+            mdcontent.check_pandoc()
 
         # verify the dokuwiki rootpath exists
         self.root = rootpath
@@ -208,12 +218,7 @@ class Exporter(object):
             is_current = (index == len(revisions) - 1)
             is_first = (index == 0)
             timestamp = get_timestamp(revision)
-            content = self.pmw2dw_conv.pre_process(revision["*"], page['title'] + "/" + str(timestamp))
-            if content:  # mwlib uparser throws error if no content
-                content = wikicontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids)
-            else:
-                print(f"{page['title']} had no content, skipping!")
-            content = self.pmw2dw_conv.post_process(content)
+            content = self._convert_content(page['title'], full_title, revision["*"], timestamp)
             # hidden comments or users have no 'comment' / 'user' key
             comment = revision.get("comment", "").replace("\t", " ").split("\n")[0]
             user = names.clean_user(revision["user"]) if revision.get("user") else ""
@@ -242,6 +247,22 @@ class Exporter(object):
                 print("\t".join(fields), file=f)
             prev_size = size
 
+
+    def _convert_content(self, title, full_title, text, timestamp):
+        """ Convert the MediaWiki text of one revision to the output format """
+        identifier = title + "/" + str(timestamp)
+        if self.output_format == "markdown":
+            content = self.pmw2dw_conv.pre_process_markdown(text, identifier)
+            content = mdcontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids)
+            if self.markdown_marker:
+                content = mdcontent.MARKDOWN_MARKER + "\n" + content
+            return content
+        content = self.pmw2dw_conv.pre_process(text, identifier)
+        if content:  # mwlib uparser throws error if no content
+            content = wikicontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids)
+        else:
+            print(f"{title} had no content, skipping!")
+        return self.pmw2dw_conv.post_process(content)
 
     def _aggregate_changes(self, metadir, aggregate):
         """
@@ -294,6 +315,8 @@ class Exporter(object):
             os.utime(confpath, None)
         except OSError:
             print(CACHE_WARNING_MSG % confpath)
+
+OUTPUT_FORMATS = ("dokuwiki", "markdown")
 
 LAST_REVISION_MARK = " + move from mediawiki to dokuwiki"
 

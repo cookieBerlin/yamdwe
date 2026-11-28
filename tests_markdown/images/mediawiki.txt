@@ -1,0 +1,5 @@
+[[File:Logo New.png|100px|The logo]]
+
+[[Image:Photo.jpg|200x100px]]
+
+Inline [[File:Icon.png|16px]] in the text.

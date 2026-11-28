@@ -111,6 +111,15 @@ class pmw2dw_converter():
 		content = self.replace_links(content)
 		return content
 
+	# For the Markdown output only the parts that do not produce Dokuwiki syntax are used:
+	# template replacement and the mapping of localized link prefixes
+	def pre_process_markdown(self, content: str, identifier: str) -> str:
+		self.case_id = identifier
+		content = self.replace_templates(content)
+		content = self.replace_links(content)
+		self.case_id = ""
+		return content
+
 	def post_process(self, content: str) -> str:
 		content = self.join_tables_back_in(content)
 		content = self.replace_other_html(content)

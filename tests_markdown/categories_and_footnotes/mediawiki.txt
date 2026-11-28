@@ -1,0 +1,6 @@
+A claim.<ref>The source.</ref>
+
+<references />
+
+[[Category:Test]]
+[[:Category:Test|Category page]]

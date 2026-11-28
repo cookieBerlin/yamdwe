@@ -1,0 +1,5 @@
+A claim.[^1]
+
+[Category page](category:test)
+
+[^1]: The source.

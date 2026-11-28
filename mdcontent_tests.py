@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""
+Tests for the Markdown output (mdcontent.py, --format markdown) for the DokuWiki commonmark plugin.
+
+The reference cases are in tests_markdown/<case>/ (mediawiki.txt -> markdown.txt).
+
+Run with:  .venv/bin/python -m unittest mdcontent_tests
+"""
+import contextlib, io, os, shutil, sys, tempfile, unittest
+from unittest import mock
+
+import dokuwiki, mdcontent, names
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FIXTURE_DOKUWIKI = os.path.join(HERE, "test_fixtures", "dokuwiki")
+CASES = os.path.join(HERE, "tests_markdown")
+DUMP = os.path.join(HERE, "test_fixtures", "mediawiki_dump.xml")
+
+
+def setUpModule():
+    names.configure_from_dokuwiki(FIXTURE_DOKUWIKI)
+
+
+def convert(text, prefix="", page_ids=None):
+    return mdcontent.convert_pagecontent("test", text, prefix, page_ids or {})
+
+
+class ReferenceCasesTest(unittest.TestCase):
+    def test_cases(self):
+        cases = sorted(c for c in os.listdir(CASES) if os.path.isdir(os.path.join(CASES, c)))
+        self.assertTrue(cases)
+        for case in cases:
+            with self.subTest(case=case):
+                with open(os.path.join(CASES, case, "mediawiki.txt"), encoding="utf-8") as f:
+                    source = f.read()
+                with open(os.path.join(CASES, case, "markdown.txt"), encoding="utf-8") as f:
+                    expected = f.read()
+                self.assertEqual(convert(source, "", {"main_page": "start"}), expected)
+
+
+class LinkTest(unittest.TestCase):
+    def test_page_links_are_absolute(self):
+        # ids without ':' would be resolved relative to the current namespace by DokuWiki
+        self.assertEqual(convert("[[Zürich Café]]").strip(), "[Zürich Café](:zuerich_cafe)")
+        self.assertEqual(convert("[[A/B]]").strip(), "[A/B](a:b)")
+
+    def test_namespace_prefix_and_main_page(self):
+        out = convert("[[Main Page]] [[Zürich Café#Contact|K]] [[File:Logo.png]]", "intern:", {"main_page": "start"})
+        self.assertIn("[Main Page](intern:start)", out)
+        self.assertIn("[K](intern:zuerich_cafe#Contact)", out)
+        self.assertIn("(intern:file:logo.png)", out)
+
+    def test_local_anchor(self):
+        self.assertEqual(convert("[[#Sec tion|here]]", "intern:").strip(), "[here](#Sec_tion)")
+
+    def test_external_links_unchanged(self):
+        self.assertEqual(convert("[https://example.org/a//b Beispiel]").strip(), "[Beispiel](https://example.org/a//b)")
+
+    def test_media_links(self):
+        self.assertEqual(convert("[[Media:Plan.pdf]]", "intern:").strip(), "![Plan.pdf](intern:file:plan.pdf?linkonly)")
+        self.assertEqual(convert("[[:File:Logo.png|das Logo]]").strip(), "![das Logo](file:logo.png?linkonly)")
+
+    def test_categories_are_dropped(self):
+        self.assertEqual(convert("Text [[Category:Test]]").strip(), "Text")
+        self.assertIn("(category:test)", convert("[[:Category:Test|Page]]"))
+
+
+class ImageTest(unittest.TestCase):
+    def test_sizes(self):
+        self.assertEqual(convert("[[File:A.png|100px|Alt]]").strip(), "![Alt](file:a.png?100)")
+        self.assertEqual(convert("[[File:A.png|50x20px]]").strip(), "![A.png](file:a.png?50x20)")
+        self.assertEqual(convert("[[Image:Über.jpg]]", "intern:").strip(), "![Über.jpg](intern:file:ueber.jpg)")
+
+
+class ConversionTest(unittest.TestCase):
+    def test_empty_content(self):
+        self.assertEqual(convert(""), "")
+        self.assertEqual(convert("  \n"), "")
+
+    def test_no_line_wrapping(self):
+        line = "wort " * 40
+        self.assertEqual(convert(line).strip(), line.strip())
+
+    def test_references_tag_removed(self):
+        out = convert("A.<ref>Source</ref>\n\n<references />")
+        self.assertNotIn("references", out)
+        self.assertIn("[^1]: Source", out)
+
+    def test_pandoc(self):
+        self.assertTrue(os.path.isfile(mdcontent.pandoc_path()))
+        self.assertGreaterEqual(mdcontent.check_pandoc(), mdcontent.MIN_PANDOC_VERSION)
+        with mock.patch.object(mdcontent, "pandoc_version", return_value=(2, 19)):
+            with self.assertRaises(RuntimeError):
+                mdcontent.check_pandoc()
+
+
+class ExporterMarkdownTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(dir=HERE, prefix=".test-")
+        self.root = os.path.join(self._tmp.name, "dokuwiki")
+        os.makedirs(os.path.join(self.root, "data"))
+        os.makedirs(os.path.join(self.root, "conf"))
+        shutil.copytree(os.path.join(FIXTURE_DOKUWIKI, "inc"), os.path.join(self.root, "inc"))
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def export(self, text, **kwargs):
+        page = {"title": "Page", "revisions": [{"timestamp": "2020-01-01T10:00:00Z", "user": "A", "comment": "", "size": 1, "*": text}]}
+        with contextlib.redirect_stdout(io.StringIO()):
+            dokuwiki.Exporter(self.root, output_format="markdown", **kwargs).write_pages([page])
+        namespace = kwargs.get("namespace")
+        path = os.path.join(self.root, "data", "pages", *([namespace] if namespace else []), "page.txt")
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+
+    def test_markdown_output(self):
+        self.assertEqual(self.export("'''bold''' [[Zürich Café]]"), "**bold** [Zürich Café](:zuerich_cafe)\n")
+
+    def test_marker_line(self):
+        self.assertEqual(self.export("''x''", markdown_marker=True), "<!DOCTYPE markdown>\n*x*\n")
+
+    def test_link_mapping_and_templates(self):
+        templates = os.path.join(self._tmp.name, "templates.json")
+        with open(templates, "w", encoding="utf-8") as f:
+            f.write('{"{{Note}}": "\'\'Note:\'\'"}')
+        out = self.export("{{Note}} [[Datei:Logo.png|20px]] [[Kategorie:Old]]", namespace="intern",
+                          link_mappings={"Datei": "File", "Kategorie": "Category"}, template_replacements=templates)
+        self.assertEqual(out, "*Note:* ![Logo.png](intern:file:logo.png?20)\n")
+
+    def test_unknown_format(self):
+        with self.assertRaises(RuntimeError):
+            dokuwiki.Exporter(self.root, output_format="markdowku")
+
+    def test_end_to_end_from_dump(self):
+        import yamdwe
+        with mock.patch.object(sys, "argv", ["yamdwe.py", "--format", "markdown", "--namespace", "intern", DUMP, self.root]), \
+             contextlib.redirect_stdout(io.StringIO()):
+            yamdwe.main()
+        with open(os.path.join(self.root, "data", "pages", "intern", "start.txt"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "Welcome to the wiki! [Zürich Café](intern:zuerich_cafe) & more\n")
+
+
+if __name__ == "__main__":
+    unittest.main()
