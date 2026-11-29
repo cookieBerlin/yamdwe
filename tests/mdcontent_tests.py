@@ -59,10 +59,56 @@ class LinkTest(unittest.TestCase):
     def test_media_links(self):
         self.assertEqual(convert("[[Media:Plan.pdf]]", "intern:").strip(), "![Plan.pdf](intern:file:plan.pdf?linkonly)")
         self.assertEqual(convert("[[:File:Logo.png|das Logo]]").strip(), "![das Logo](file:logo.png?linkonly)")
+        # without a label the file name is shown, also when it contains spaces
+        self.assertEqual(convert("[[Media:Plan A.pdf]]").strip(), "![Plan A.pdf](file:plan_a.pdf?linkonly)")
 
     def test_categories_are_dropped(self):
         self.assertEqual(convert("Text [[Category:Test]]").strip(), "Text")
         self.assertIn("(category:test)", convert("[[:Category:Test|Page]]"))
+
+
+class NonAsciiIdTest(unittest.TestCase):
+    """
+    The commonmark plugin URL-encodes Markdown link targets and DokuWiki turns the '%' into '_', so
+    links and images to ids with non-ASCII characters (deaccent = 0) are written in DokuWiki syntax
+    """
+
+    def setUp(self):
+        names.configure_from_dokuwiki(FIXTURE_DOKUWIKI, deaccent=0)
+
+    def tearDown(self):
+        names.configure_from_dokuwiki(FIXTURE_DOKUWIKI)
+
+    def test_page_links(self):
+        self.assertEqual(convert("[[Über uns]]", "intern:").strip(), "[[intern:über_uns|Über uns]]")
+        self.assertEqual(convert("[[Zürich]]").strip(), "[[:zürich|Zürich]]")
+        self.assertEqual(convert("[[Über uns#Geschichte|'''Wir''' a|b]]", "intern:").strip(), "[[intern:über_uns#Geschichte|Wir a/b]]")
+
+    def test_anchors(self):
+        self.assertEqual(convert("[[#Über|oben]]").strip(), "[[#Über|oben]]")
+
+    def test_images_and_media_links(self):
+        self.assertEqual(convert("[[File:Bär.png|100px|Ein Bär]]", "intern:").strip(), "{{intern:file:bär.png?100|Ein Bär}}")
+        self.assertEqual(convert("[[Media:Plan Ä.pdf]]", "intern:").strip(), "{{intern:file:plan_ä.pdf?linkonly|Plan Ä.pdf}}")
+
+    def test_ascii_ids_stay_markdown(self):
+        self.assertEqual(convert("[[Plain]] [[File:Logo.png|20px]] [https://example.org/ü extern]").strip(),
+                         "[Plain](:plain) ![Logo.png](file:logo.png?20) [extern](https://example.org/ü)")
+
+    def test_deaccent_1_stays_markdown(self):
+        names.configure_from_dokuwiki(FIXTURE_DOKUWIKI, deaccent=1)
+        self.assertEqual(convert("[[Über uns]] [[File:Bär.png]]").strip(), "[Über uns](:ueber_uns) ![Bär.png](file:baer.png)")
+
+    def test_label_markup_is_not_protected(self):
+        # DokuWiki does not parse markup in link titles; the text next to the link is still protected
+        self.assertEqual(convert("__x__ [[Über uns|a__b]]").strip(), r"%%\_\_x\_\_%% [[:über_uns|a__b]]")
+
+    def test_tables(self):
+        # a GFM table cell would end at the '|' of [[id|label]], so the table is written in DokuWiki syntax
+        out = convert("{|\n! A !! B\n|-\n| [[Über uns]] || x\n|}")
+        self.assertEqual(out.strip(), "```dokuwiki\n^ A ^ B ^\n| [[:über_uns|Über uns]] | x |\n```")
+        out = convert("{|\n| colspan=2 | [[Datei:Bär.png|10px]] [[Über uns|ü]]\n|}".replace("Datei", "File"))
+        self.assertEqual(out.strip(), "```dokuwiki\n| {{file:bär.png?10|Bär.png}} [[:über_uns|ü]] ||\n```")
 
 
 class ImageTest(unittest.TestCase):

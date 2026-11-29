@@ -18,7 +18,7 @@ Licensed under New BSD License as described in the file LICENSE.
 """
 import json, os, re, subprocess
 
-from pandocfilters import walk, Link, Image, Str, Strong, Para, RawInline, RawBlock
+from pandocfilters import walk, stringify, Link, Image, Str, Strong, Para, RawInline, RawBlock
 
 import dokuwiki
 
@@ -133,6 +133,49 @@ def _plain_attr():
     return ["", [], []]
 
 
+# --- Ids with non-ASCII characters ---
+#
+# With deaccent = 0 DokuWiki ids keep non-ASCII characters (intern:über_uns). The commonmark plugin
+# URL-encodes the target of a Markdown link or image (intern:%C3%BCber_uns) and DokuWiki's cleanID
+# then turns '%' into '_' (intern:c3_bcber_uns), so such links and images point to a missing page.
+# They are written in DokuWiki syntax instead ([[id|label]], {{id|alt}}), which the plugin passes
+# through unchanged. ASCII ids stay Markdown.
+
+
+def _is_ascii(text):
+    return all(ord(ch) < 128 for ch in text)
+
+
+def _dw_title(inlines):
+    """ Plain text for a DokuWiki link title or image alt text (DokuWiki does not parse markup there) """
+    return stringify(inlines).replace("|", "/").replace("]]", "] ]").replace("}}", "} }")
+
+
+def _link(inlines, target):
+    if _is_ascii(target):
+        return Link(_plain_attr(), inlines, [target, ""])
+    title = _dw_title(inlines)
+    return RawInline("markdown", "[[%s|%s]]" % (target, title) if title else "[[%s]]" % target)
+
+
+def _image(alt, target):
+    if _is_ascii(target):
+        return Image(_plain_attr(), alt, [target, ""])
+    title = _dw_title(alt)
+    return RawInline("markdown", "{{%s|%s}}" % (target, title) if title else "{{%s}}" % target)
+
+
+def _is_dokuwiki_link(node):
+    """ A link or image written in DokuWiki syntax by _link/_image (the only raw Markdown before protection) """
+    return node.get("t") == "RawInline" and node["c"][0] == "markdown"
+
+
+def _contains_dokuwiki_link(blocks):
+    found = []
+    walk(blocks, lambda key, value, fmt, meta: found.append(1) if key == "RawInline" and value[0] == "markdown" else None, "", {})
+    return bool(found)
+
+
 def _action(key, value, context):
     """ pandocfilters action: None keeps the node, [] deletes it, a node or a list of nodes replaces it """
     if key == "Link":
@@ -145,9 +188,9 @@ def _action(key, value, context):
         if prefix in FILE_PREFIXES:
             # [[Media:Plan.pdf]] or [[:File:Logo.png]]: a link to the file, not an embedded image.
             # Without a label Pandoc uses the link target as text; show the file name instead.
-            label = inlines if inlines and _text(inlines) != url else [Str(rest)]
-            return Image(_plain_attr(), label, [media_id(rest, context) + "?linkonly", ""])
-        return Link(_plain_attr(), inlines, [page_link(url, context), ""])
+            label = inlines if inlines and _text(inlines) != url.replace("_", " ") else [Str(rest)]
+            return _image(label, media_id(rest, context) + "?linkonly")
+        return _link(inlines, page_link(url, context))
     if key == "Image":
         attr, inlines, (url, title) = value
         prefix, rest = _split_prefix(url)
@@ -160,7 +203,7 @@ def _action(key, value, context):
         elif width:
             size = "?%s" % width
         alt = inlines or ([Str(title)] if title else [])
-        return Image(_plain_attr(), alt, [media_id(name, context) + size, ""])
+        return _image(alt, media_id(name, context) + size)
     if key == "Figure":
         # [attr, caption, blocks]: keep only the blocks (the image); pandocfilters walks the replacement
         return value[2]
@@ -336,6 +379,8 @@ def _is_simple_table(node):
                 return False
             if blocks and (blocks[0]["t"] not in ("Plain", "Para") or any(x.get("t") == "LineBreak" for x in blocks[0]["c"])):
                 return False
+            if _contains_dokuwiki_link(blocks):
+                return False  # the '|' of [[id|label]] would end the cell of a GFM table
     return True
 
 
@@ -421,6 +466,8 @@ def _dw_inlines(inlines):
         elif t == "Image":
             alt = _text(c[1])
             parts.append("{{%s|%s}}" % (c[2][0], alt) if alt else "{{%s}}" % c[2][0])
+        elif _is_dokuwiki_link(node):
+            parts.append(c[1])
         elif t == "Note":
             parts.append("((%s))" % _dw_blocks(c))
         elif t == "Quoted":
