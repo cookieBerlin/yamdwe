@@ -1,0 +1,10 @@
+# Test coverage of yamdwe's own modules (the top-level *.py files), see README "Installation".
+[run]
+branch = True
+include = ./*.py
+
+[report]
+show_missing = True
+skip_covered = True
+# CI fails below this total (statements and branches)
+fail_under = 95

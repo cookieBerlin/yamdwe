@@ -15,7 +15,7 @@ jobs:
       - name: Install dependencies into a virtual environment
         run: |
           python -m venv .venv
-          .venv/bin/pip install -r requirements.txt
+          .venv/bin/pip install -r requirements-dev.txt
       # Running yamdwe itself only confirms the main program imports correctly
       - name: yamdwe --help
         run: .venv/bin/python yamdwe.py --help
@@ -25,7 +25,10 @@ jobs:
           php --version
           mkdir -p "$RUNNER_TEMP/dokuwiki"
           curl -sSL https://github.com/dokuwiki/dokuwiki/archive/refs/tags/release-2026-07-14c.tar.gz | tar -xz -C "$RUNNER_TEMP/dokuwiki" --strip-components=1
-      - name: All tests
+      - name: All tests with coverage
         env:
           DOKUWIKI_SRC: ${{ runner.temp }}/dokuwiki
-        run: .venv/bin/python -m unittest discover -v -s tests -t . -p "*_tests.py"
+        run: .venv/bin/coverage run -m unittest discover -v -s tests -t . -p "*_tests.py"
+      # fails if the total coverage is below fail_under in .coveragerc
+      - name: Coverage report
+        run: .venv/bin/coverage report

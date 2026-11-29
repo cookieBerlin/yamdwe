@@ -87,6 +87,14 @@ The name tests also compare the page name cleaning with Dokuwiki's own PHP code 
 
     DOKUWIKI_SRC=/path/to/dokuwiki-release .venv/bin/python -m unittest discover -s tests -t . -p "*_tests.py"
 
+To measure the test coverage (statements and branches of yamdwe's own modules, configured in `.coveragerc`), install the development tools and run the tests with `coverage`:
+
+    .venv/bin/pip install -r requirements-dev.txt
+    .venv/bin/coverage run -m unittest discover -s tests -t . -p "*_tests.py"
+    .venv/bin/coverage report
+
+The report lists the files that are not fully covered with their missing lines, and fails if the total is below 95% (`fail_under`); the CI does the same. The tests need no network access: the MediaWiki API is faked, and the bundled `simplemediawiki` is tested against a local HTTP server on 127.0.0.1.
+
 If the installation of mwlib fails, install the build dependencies recommended for mwlib: <https://mwlib.readthedocs.io/en/latest/installation.html>
 
 ### Set up Dokuwiki

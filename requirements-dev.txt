@@ -1,0 +1,4 @@
+# Development tools (tests with coverage), on top of requirements.txt:
+#   .venv/bin/pip install -r requirements-dev.txt
+-r requirements.txt
+coverage==7.17.5
