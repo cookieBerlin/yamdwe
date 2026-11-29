@@ -211,6 +211,14 @@ class WikicontentEdgeTest(unittest.TestCase):
         self.assertIn("Unsupported node type", out.getvalue())
         self.assertIn("<references> tag has no equivalent in Dokuwiki", out.getvalue())
 
+    def test_child_converted_to_non_text(self):
+        from mwlib.parser import nodes
+        article = nodes.Article()
+        article.children = [nodes.Text("x")]
+        with mock.patch("wikicontent.convert", side_effect=[None]):
+            with self.assertRaisesRegex(RuntimeError, "returned None instead of text"):
+                wikicontent.convert_children(article, {})
+
 
 class VisitorTest(unittest.TestCase):
     """ visitor.py: dynamic dispatch on the type of the first argument """

@@ -84,7 +84,7 @@ def convert_children(node, context):
     for child in node.children:
         res = convert(child, context, result.endswith("\n"))
         if type(res) is not str:
-            print("Got invalid response '%s' when processing '%s'" % (res,child))
+            raise RuntimeError("Converting %r returned %r instead of text" % (child, res))
         result += res
     return result
 

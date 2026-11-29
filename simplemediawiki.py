@@ -35,7 +35,6 @@ convenience.
 .. _`MediaWiki API`: http://www.mediawiki.org/wiki/API:Main_page
 """
 
-import sys
 import gzip
 import base64
 from datetime import datetime
@@ -44,19 +43,10 @@ try:
 except ImportError:
     import json
 
-if sys.version_info[0] == 3:
-    import http.cookiejar as cookielib
-    from io import BytesIO as StringIO
-    import urllib.request as urllib2
-    import urllib.parse as urllib
-elif sys.version_info[0] == 2:
-    import cookielib
-    from kitchen.text.converters import to_bytes
-    from StringIO import StringIO
-    import urllib
-    import urllib2
-else:
-    raise SystemExit("Your Python is severely out of date.")
+import http.cookiejar as cookielib
+from io import BytesIO as StringIO
+import urllib.request as urllib2
+import urllib.parse as urllib
 
 __version__ = '1.1.2'
 DEFAULT_UA = " ".join(('python-simplemediawiki/{0}'.format(__version__),
@@ -102,7 +92,7 @@ class MediaWiki(object):
         self._api_url = api_url
         self._http_user = http_user
         self._http_password = http_password
-        if cookiejar:
+        if cookiejar is not None:
             self._cj = cookiejar
         elif cookie_file:
             self._cj = cookielib.LWPCookieJar(cookie_file)
@@ -132,18 +122,11 @@ class MediaWiki(object):
         :param force_get: force a GET request instead of POST
         """
         params['format'] = 'json'
-        if sys.version_info[0] == 3:
-            fixed = urllib.urlencode(tuple(params.items()))
-        # urllib.urlencode (in Python 2) expects str objects, not unicode
-        elif sys.version_info[0] == 2:
-            fixed = urllib.urlencode(
-                tuple((to_bytes(k), to_bytes(v)) for k, v in
-                      params.items())).encode('utf-8')
+        fixed = urllib.urlencode(tuple(params.items()))
         if force_get:
             request = urllib2.Request(url + '?' + fixed)
         else:
-            if sys.version_info[0] == 3:
-                fixed = bytearray(fixed, 'utf-8')
+            fixed = bytearray(fixed, 'utf-8')
             request = urllib2.Request(url, fixed)
         if self._http_user is not None:
             auth_str = '%s:%s' % (self._http_user, self._http_password)
@@ -159,9 +142,8 @@ class MediaWiki(object):
             data = gzipper.read()
         else:
             data = response.read()
-        if sys.version_info[0] == 3:
-            encoding = response.info().get_content_charset() or "utf-8"
-            data = data.decode(encoding)
+        encoding = response.info().get_content_charset() or "utf-8"
+        data = data.decode(encoding)
         return data
 
     def call(self, params):

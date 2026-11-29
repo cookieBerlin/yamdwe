@@ -129,9 +129,11 @@ class CookieTest(ServerTestCase):
 
     def test_given_cookiejar(self):
         import http.cookiejar
+        # an empty jar is used too (an empty CookieJar is falsy)
+        empty = http.cookiejar.CookieJar()
+        simplemediawiki.MediaWiki(self.api, cookiejar=empty).call({"action": "query"})
+        self.assertEqual([c.name for c in empty], ["session"])
         jar = http.cookiejar.CookieJar()
-        simplemediawiki.MediaWiki(self.api).call({"action": "query"})
-        # an empty jar is ignored (simplemediawiki checks 'if cookiejar:'), so use one that already holds a cookie
         jar.set_cookie(http.cookiejar.Cookie(0, "old", "1", None, False, "127.0.0.1", False, False, "/", True,
                                              False, None, False, None, None, {}))
         simplemediawiki.MediaWiki(self.api, cookiejar=jar).call({"action": "query"})

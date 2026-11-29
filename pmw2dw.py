@@ -168,7 +168,7 @@ def find_nested_blocks(start: str, end: str, text: str, identifier: str) -> list
 				outermost_start = start_loc
 			depth_count += 1
 			s += 1
-		elif start_loc > end_loc:
+		else:  # start_loc > end_loc: the start and end strings differ, so they never begin at the same place
 			depth_count -= 1
 			if depth_count < 0:
 				print(f"Block closed without one being open, Error! ({identifier})")
@@ -179,9 +179,6 @@ def find_nested_blocks(start: str, end: str, text: str, identifier: str) -> list
 			else:
 				pass  # Decreasing depth, everything Ok.
 			e += 1
-		else:  # Should never happen
-			print(f"Start and end of block at same location, Error! ({identifier})")
-			return None
 		if s >= lengths and e >= lengths:
 			break
 	return results

@@ -406,12 +406,3 @@ def make_dokuwiki_heading_id(mw_heading_name):
         return nums_stripped
     else:
         return "section"+re.sub(r"[^0-9]+", "", result)
-
-def camel_to_underscore(camelcase):
-    """
-    Convert a camelcased string to underscore_delimited (tweaked from this StackOverflow answer)
-    http://stackoverflow.com/questions/1175208/elegant-python-function-to-convert-camelcase-to-camel-case
-    """
-    s1 = re.sub('(^/_)([A-Z][a-z]+)', r'\1_\2', camelcase)
-    s2 = re.sub('([a-z0-9])([A-Z])', r'\1_\2', s1).lower()
-    return s2
