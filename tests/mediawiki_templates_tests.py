@@ -56,6 +56,12 @@ class TemplateCallsTest(unittest.TestCase):
         self.assertEqual(calls, {"{{Box}}": "{{Box}}", "{{Note}}": "{{Note}}", "{{Note|x}}": "{{Note|x}}", "{{Old}}": "{{Old}}"})
 
 
+    def test_empty_name_and_parser_functions_in_inventory(self):
+        self.assertIsNone(mediawiki_templates.template_name("{{ _ |x}}"))
+        summary, calls = mediawiki_templates.inventory([{"title": "A", "revisions": [{"*": "{{#if:a|b}} {{ _ }} {{Note}}"}]}])
+        self.assertEqual(summary, [("Note", 1, 1)])
+        self.assertEqual(calls, {"{{Note}}": "{{Note}}"})
+
 class ListTemplatesOptionTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory(dir=HERE, prefix=".test-")

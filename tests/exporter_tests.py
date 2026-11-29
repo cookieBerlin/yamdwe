@@ -405,6 +405,26 @@ class Pmw2dwTest(unittest.TestCase):
         self.assertEqual(conv.join_tables_back_in(content), "{|\n| **a** and **b** or //c// and //d//\n|}")
 
 
+    def test_tables_not_kept(self):
+        import pmw2dw
+        args = pmw2dw.pmw2dw_args()
+        args.keep_tables = False
+        converter = pmw2dw.pmw2dw_converter(args)
+        self.assertEqual(converter.separate_tables("{|\n| a\n|}"), "{|\n| a\n|}")
+        self.assertEqual(converter.join_tables_back_in("x"), "x")
+
+    def test_find_nested_blocks(self):
+        import pmw2dw
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(pmw2dw.find_nested_blocks("{|", "|}", "{| a {| b |} c |} d {| e |}", "t"), [(0, 17), (20, 27)])
+            self.assertEqual(pmw2dw.find_nested_blocks("{|", "|}", "no tables", "t"), [])
+            self.assertEqual(pmw2dw.find_nested_blocks("x", "x", "x", "t"), [])
+            self.assertEqual(pmw2dw.find_nested_blocks("{|", "|}", "{| a", "t"), [])
+            self.assertEqual(pmw2dw.find_nested_blocks("{|", "|}", "|} a {|", "t"), [])
+        self.assertIn("cannot be same", out.getvalue())
+        self.assertIn("Mismatch in block start and end amount", out.getvalue())
+        self.assertIn("Block closed without one being open", out.getvalue())
+
 class InvalidateCacheTest(TempDirTestCase):
     def test_touches_local_php(self):
         root = make_dokuwiki_root(self.tmp)

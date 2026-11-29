@@ -101,6 +101,30 @@ class ScanImagesTest(ImagesDirTestCase):
             mediawiki_images.scan_images(os.path.join(self.tmp, "missing"))
 
 
+    def test_verbose_summary(self):
+        self.make_hashed_images()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            mediawiki_images.scan_images(self.images, verbose=True)
+        self.assertIn("Found 2 files with 2 old versions in %s" % self.images, out.getvalue())
+
+    def test_odd_entries_duplicates_and_no_archive(self):
+        self.put(self.hashed("Logo.png"), b"one", ts("2024-01-01 00:00:00"))
+        self.put("c/zz/Logo.png", b"not a hash directory", ts("2024-01-01 00:00:00"))
+        self.put("c/notes.txt", b"file next to the hash directories", ts("2024-01-01 00:00:00"))
+        other = "f/f0/Logo.png" if not self.hashed("Logo.png").startswith("f/f0") else "e/e0/Logo.png"
+        self.put(other, b"two", ts("2024-01-01 00:00:00"))
+        images, out = self.scan()
+        self.assertEqual(sorted(images), ["Logo.png"])
+        self.assertIn("WARNING: Ignoring duplicate file", out)
+        self.assertEqual(len(images["Logo.png"]["versions"]), 1)  # no archive/ directory
+
+    def test_archive_files_with_other_names_are_ignored(self):
+        self.put("Logo.png", b"new", ts("2024-01-01 00:00:00"))
+        self.put("archive/README", b"readme", ts("2024-01-01 00:00:00"))
+        images, _ = self.scan()
+        self.assertEqual(len(images["Logo.png"]["versions"]), 1)
+
 class WriteLocalImagesTest(ImagesDirTestCase):
     def setUp(self):
         super().setUp()

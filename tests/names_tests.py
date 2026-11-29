@@ -152,6 +152,22 @@ class ConfigurationTest(unittest.TestCase):
         self.assertEqual(os.listdir(os.path.join(self.root, "data", "pages")), [])
 
 
+
+class InternalsTest(unittest.TestCase):
+    def test_not_configured(self):
+        saved, names._current = names._current, None
+        try:
+            with self.assertRaisesRegex(RuntimeError, "not configured"):
+                names.current()
+        finally:
+            names._current = saved
+
+    def test_php_scalars_and_empty_table(self):
+        self.assertEqual(names._php_scalar("'a\\'b'"), "a'b")
+        self.assertEqual(names._php_scalar("2"), 2)
+        self.assertEqual(names._php_scalar("true"), "true")
+        self.assertEqual(names._strtr_function({})("unchanged"), "unchanged")
+
 @unittest.skipUnless(DOKUWIKI_SRC and shutil.which("php"), "needs PHP and DOKUWIKI_SRC pointing to a Dokuwiki source tree")
 class DokuwikiParityTest(unittest.TestCase):
     """ Compare the port with Dokuwiki's own cleanID(), cleanUser() and utf8_encodeFN() """

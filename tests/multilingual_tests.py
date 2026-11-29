@@ -99,6 +99,11 @@ class NamespaceMapTest(unittest.TestCase):
             dokuwiki.set_namespaces(None, "english")
 
 
+    def test_empty_alias_is_ignored(self):
+        ns = mediawiki_namespaces.NamespaceMap({6: "Datei"}, aliases={"": 6, "Bild": 6})
+        self.assertIsNone(ns.number(""))
+        self.assertEqual(ns.number("bild"), 6)
+
 class LocalizedExportTest(unittest.TestCase):
     """ yamdwe.main() with the German and French test dumps, both output formats and namespace name modes """
 

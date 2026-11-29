@@ -110,6 +110,23 @@ class DumpImporterTest(TempDirTestCase):
                 mediawiki_dump.DumpImporter(path).get_all_pages()
 
 
+    def test_verbose(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            mediawiki_dump.DumpImporter(DUMP, verbose=True).get_all_pages()
+        self.assertIn("Skipped 1 pages outside of namespaces [0].", out.getvalue())
+
+    def test_siteinfo_without_namespaces(self):
+        path = os.path.join(self.tmp, "dump.xml")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write('<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/"><siteinfo>'
+                    '<base>https://wiki.example.org/wiki/Start</base></siteinfo></mediawiki>')
+        with quiet():
+            importer = mediawiki_dump.DumpImporter(path)
+            self.assertEqual(importer.get_all_pages(), [])
+            self.assertEqual(importer.get_main_pagetitle(), "Start")
+            self.assertEqual(importer.get_namespace_map().localized[6], "File")
+
 class EndToEndTest(TempDirTestCase):
     """ yamdwe.main() from the XML dump into a temporary Dokuwiki directory """
 
