@@ -1,0 +1,101 @@
+# Example: moving a German MediaWiki to a Markdown DokuWiki on a new host
+
+This walkthrough moves a German MediaWiki from one host to DokuWiki 2026-07-14c "Mort" (the current release) with the [commonmark plugin](https://github.com/clockoon/dokuwiki-plugin-commonmark) on a new host:
+
+* Pages are stored as Markdown, with their full history (authors, timestamps, comments).
+* Images keep their old versions.
+* Umlauts stay in page names (`Über uns` becomes `intern:über_uns`).
+* Everything is imported into the namespace `intern:`, which only the group `member` can see.
+* User accounts are not migrated. The author names stay in the page history.
+
+Only one archive moves from the source host to the target host. The paths `/var/www/mediawiki` and `/var/www/dokuwiki` are examples; use the paths of your installations. The options are explained in the [README](../README.md#exporting-pages--images).
+
+## Part 1: Source host (MediaWiki): export and pack
+
+1. Optional: freeze the wiki, so that nothing changes after the export. Add to `LocalSettings.php`:
+
+       $wgReadOnly = 'Moving to a new wiki';
+
+2. Create a full XML dump with every revision:
+
+       cd /var/www/mediawiki
+       php maintenance/dumpBackup.php --full --quiet > ~/dump.xml
+
+3. Pack the dump and the `images/` directory into one archive. `images/archive/` holds the old versions of the images and is included; thumbnails, temporary and deleted files are left out. `tar` keeps the file modification times, which yamdwe needs for the upload times of the images.
+
+       tar -czf ~/mediawiki-export.tar.gz \
+           --exclude=images/thumb --exclude=images/temp --exclude=images/deleted \
+           -C ~ dump.xml -C /var/www/mediawiki images
+
+4. Copy the archive to the target host:
+
+       scp ~/mediawiki-export.tar.gz target-host:
+
+## Part 2: Target host (DokuWiki): import
+
+1. Install yamdwe (Python 3.11 or newer; Pandoc is included in the Python package `pypandoc_binary`):
+
+       git clone https://github.com/cookieBerlin/yamdwe.git
+       cd yamdwe
+       python3 -m venv .venv
+       .venv/bin/pip install -r requirements.txt
+
+   All later commands are run in this directory with `.venv/bin/python`. If mwlib fails to build, see [Installation](../README.md#installation).
+
+2. Prepare DokuWiki **before** the import, because yamdwe reads the settings from the target's `conf/` directory:
+
+   * Install the commonmark plugin with the extension manager. The release archive includes its PHP dependencies (`vendor/`).
+   * In the configuration manager:
+     * Turn on the commonmark setting `force_commonmark`, so all pages are read as Markdown. If it stays off, add `--markdown_marker` to the import command below.
+     * Set "How to clean pagenames" (`deaccent`) to **off** (`$conf['deaccent'] = 0;` in `conf/local.php`) to keep umlauts in page names. Changing it after the import breaks the links, because DokuWiki then looks for the pages under other names. See [Page names](../README.md#page-names).
+     * Note the name of the start page (`start`, default `start`).
+   * Add these rules to `conf/acl.auth.php` (in addition to your other rules), so that only the group `member` can read and write `intern:`:
+
+         intern:*   @ALL      0
+         intern:*   @member   16
+
+3. Unpack the archive:
+
+       mkdir ~/migration
+       tar -xzf ~/mediawiki-export.tar.gz -C ~/migration
+
+4. List the templates the wiki uses. This does not export anything:
+
+       .venv/bin/python yamdwe.py --list_templates ~/migration/templates.json ~/migration/dump.xml /var/www/dokuwiki
+
+   yamdwe prints every template with the number of pages and revisions using it, and writes every distinct template call to `templates.json`. Edit the values: the replacement is MediaWiki text and is converted together with the page, or `""` removes the call. Example:
+
+       {
+         "{{Hinweis|Bitte beachten}}": "''Hinweis:'' Bitte beachten"
+       }
+
+   See [Template replacements](../README.md#template-replacements).
+
+5. Import:
+
+       .venv/bin/python yamdwe.py --format markdown --namespace intern \
+           --dump_namespaces 0,2 --images_dir ~/migration/images/ \
+           --template_replacements ~/migration/templates.json --link_mapping Bild=File \
+           ~/migration/dump.xml /var/www/dokuwiki
+
+   * `--dump_namespaces 0,2` imports the articles and the user pages: `Benutzer:Alice` becomes `intern:benutzer:alice`.
+   * German link prefixes like `[[Datei:...]]`, `[[Medium:...]]` and `[[Kategorie:...]]` are recognized automatically (see [Wikis in other languages](../README.md#wikis-in-other-languages)). The dump does not contain the alias `Bild` for `Datei`, so `--link_mapping Bild=File` adds it.
+   * `Über uns` becomes `intern:über_uns`. DokuWiki stores it URL-encoded as `data/pages/intern/%C3%BCber_uns.txt`; links to it are written in DokuWiki syntax (`[[intern:über_uns|Über uns]]`, see [Markdown output](../README.md#markdown-output)).
+   * The main page (`Hauptseite`) becomes `intern:start`, and links to it are rewritten.
+   * Images go to `intern:file:`, with all their versions.
+
+   Import into a target without existing `intern:` pages: pages with the same name are overwritten. The import can be repeated (e.g. with a newer dump); it rewrites the imported pages and their history, so edits made in DokuWiki since the last run are lost.
+
+6. After the import:
+
+   * Give the files to the web server user:
+
+         chown -R www-data: /var/www/dokuwiki/data
+
+   * Rebuild the search index:
+
+         php /var/www/dokuwiki/bin/indexer.php -c
+
+   * Check a few pages: the history of a page with several revisions, an image with old versions, a page with umlauts in its name, and that `intern:` is hidden when you are logged out.
+   * Create the accounts of the `member` users (user manager); they are not migrated.
+   * Later, single pages can be made public by moving them out of `intern:` with the [move plugin](https://www.dokuwiki.org/plugin:move), which keeps their history.

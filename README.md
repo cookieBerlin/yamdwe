@@ -186,6 +186,8 @@ Yamdwe may also warn you at the end that it is unable to set [correct permission
 
 Inevitably some content will not import cleanly, so a manual check/edit/cleanup pass is almost certainly necessary.
 
+For a complete walkthrough, from exporting and packing everything on the MediaWiki host to importing it on a new DokuWiki host (German wiki, Markdown output, `intern:` namespace), see [docs/migrate-german-mediawiki-to-markdown-dokuwiki.md](docs/migrate-german-mediawiki-to-markdown-dokuwiki.md).
+
 ## Dokuwiki Plugin Features
 
 Yamdwe supports some features in Mediawiki that aren't supported by a base Dokuwiki installaton. To display these elements Dokuwiki plugins are required:
