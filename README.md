@@ -7,7 +7,36 @@ Mediawiki install to a Dokuwiki install.
 
 This is a hacked-together version that was able to convert part of a Mediawiki to a Dokuwiki in 2026-02 with Python 3.11.  More details in [my notes](extras/media2dokuwiki_notes.txt). *-- Amoeba*
 
-# Features
+## Contents
+
+* [Features](#features)
+* [Compatible Versions](#compatible-versions)
+* [Requirements](#requirements)
+  * [If exporting users is required](#if-exporting-users-is-required)
+* [Using yamdwe](#using-yamdwe)
+  * [Installation](#installation)
+  * [Set up Dokuwiki](#set-up-dokuwiki)
+  * [Exporting pages & images](#exporting-pages--images)
+    * [Exporting from an XML dump](#exporting-from-an-xml-dump)
+    * [Images from MediaWiki's images/ directory](#images-from-mediawikis-images-directory)
+    * [Page names](#page-names)
+    * [Markdown output](#markdown-output)
+    * [Template replacements](#template-replacements)
+    * [Wikis in other languages](#wikis-in-other-languages)
+    * [Changes to the imported history](#changes-to-the-imported-history)
+    * [Target namespace](#target-namespace)
+    * [Main page](#main-page)
+    * [Running the export](#running-the-export)
+  * [Dokuwiki Plugin Features](#dokuwiki-plugin-features)
+  * [Exporting users](#exporting-users)
+  * [Post Import Steps](#post-import-steps)
+  * [Common Manual Cleanup Items](#common-manual-cleanup-items)
+* [Known Issues](#known-issues)
+  * [Submitting Good Bug Reports](#submitting-good-bug-reports)
+  * [Better Bug Reports?](#better-bug-reports)
+  * [Best Bug Reports?](#best-bug-reports)
+
+## Features
 
 * Exports and recreates full revision history of all pages, including author information for correct attribution. The size change shown for each revision is the change in bytes of the converted Dokuwiki page.
 * Exports images and maintains modification dates. Past revisions of an image are kept when the images are copied from MediaWiki's `images/` directory (`--images_dir`).
@@ -17,14 +46,14 @@ This is a hacked-together version that was able to convert part of a Mediawiki t
 * Uses the MediaWiki API to export pages and images, so a MediaWiki install can be exported remotely and without admin privileges (NB: Yamdwe does hit the API quite hard, so please do not export other people's wikis for fun. Or, at minimum, please read their Terms of Service first and comply by them.)
 * Supports logging in to Mediawiki to export, and also HTTP Basic Auth.
 
-# Compatible Versions
+## Compatible Versions
 
 * Dokuwiki 2014-09-29a "Hrun", but should work on any recent version. Exporting users only works on 2014-09-29a or newer (see below).
 * MediaWiki 1.13 or newer (ie any recent version, 1.13 is from *2008*!)
 
 Yamdwe has now been used successfully on many wikis of various sizes. If you've used it on a particularly large or unusual wiki, please let me know!
 
-# Requirements
+## Requirements
 
 * Python 3.11 or newer
 * [requests module](http://docs.python-requests.org/en/latest/)
@@ -33,13 +62,13 @@ Yamdwe has now been used successfully on many wikis of various sizes. If you've 
 * For the Markdown output: [pypandoc_binary](https://pypi.org/project/pypandoc-binary/), which ships the [Pandoc](https://pandoc.org) program, and [pandocfilters](https://pypi.org/project/pandocfilters/) (both in `requirements.txt`)
 * A Dokuwiki installation from 2020 or newer as the target (yamdwe reads its character tables from `inc/Utf8/tables/`, see "Page names" below)
 
-## If exporting users is required
+### If exporting users is required
 
 * [mysqlclient](https://pypi.org/project/mysqlclient/) (provides the `MySQLdb` module)
 
-# Using yamdwe
+## Using yamdwe
 
-## Installation
+### Installation
 
 Use a Python virtual environment to keep yamdwe's dependencies isolated from the rest of your system:
 
@@ -58,9 +87,9 @@ The name tests also compare the page name cleaning with Dokuwiki's own PHP code 
 
     DOKUWIKI_SRC=/path/to/dokuwiki-release .venv/bin/python -m unittest discover -s tests -t . -p "*_tests.py"
 
-If the installation of mwlib fails, install the build dependencies recommended for mwlib: https://mwlib.readthedocs.io/en/latest/installation.html
+If the installation of mwlib fails, install the build dependencies recommended for mwlib: <https://mwlib.readthedocs.io/en/latest/installation.html>
 
-## Set up Dokuwiki
+### Set up Dokuwiki
 
 If you're creating a new DokuWiki then set up your
 [DokuWiki](http://dokuwiki.org) installation and perform the initial
@@ -68,15 +97,15 @@ installation steps (name the wiki, set up an admin user, etc.) You can
 also use yamdwe with an existing wiki, but any existing content with
 the same name will be overwritten.
 
-## Exporting pages & images
+### Exporting pages & images
 
-To start an export, you will need the URL of the mediawiki API (usually http://mywiki/wiki/api.php or similar) and the local path to the Dokuwiki installation.
+To start an export, you will need the URL of the mediawiki API (usually `http://mywiki/wiki/api.php` or similar) and the local path to the Dokuwiki installation.
 
     yamdwe.py MEDIAWIKI_API_URL DOKUWIKI_ROOT_PATH
 
 If you need to log in to to your Mediawiki install (either with a Mediawiki username or via HTTP Basic Auth) then run `yamdwe.py -h` to view the command line options for authentication.
 
-### Exporting from an XML dump
+#### Exporting from an XML dump
 
 Instead of the API URL you can pass a MediaWiki XML dump with the full history. This is much faster, does not load the live wiki and needs no login. Create the dump on the MediaWiki server:
 
@@ -88,7 +117,7 @@ Then run yamdwe with the dump file (`.xml`, `.xml.gz` or `.xml.bz2`):
 
 Like the API export, only the main namespace (0) is imported by default; `--dump_namespaces 0,2,4` imports more MediaWiki namespaces. The main page title is taken from the dump's `<siteinfo><base>` URL. The dump contains no image files, so images are exported with `--images_dir` (see below) or `--partial_images`. Revisions hidden in MediaWiki are handled like with the API (see "Changes to the imported history").
 
-### Images from MediaWiki's images/ directory
+#### Images from MediaWiki's images/ directory
 
 By default yamdwe downloads the current version of each image via the API. With a copy of MediaWiki's `images/` directory, `--images_dir` copies all images **including their old versions** instead (also together with an XML dump):
 
@@ -97,7 +126,7 @@ By default yamdwe downloads the current version of each image via the API. With 
 
 Keep the file modification times when copying (`rsync -a`, `cp -p`): the upload time of the first version of each file comes from them. The upload times of all later versions come from the names of the archived files (`images/archive/.../<timestamp>!<name>`), which record when a version was replaced. `thumb/`, `temp/` and `deleted/` are ignored. Each version is stored like Dokuwiki does it: the current file in `data/media/`, every version in `data/media_attic/` and one line per version in `data/media_meta/<name>.changes`. Files without an extension keep only their current version.
 
-### Page names
+#### Page names
 
 Page, media and user names are cleaned exactly like Dokuwiki's `cleanID()` does it, so links in the converted pages match the page file names. yamdwe reads the character tables from the target installation (`inc/Utf8/tables/`) and the settings `deaccent`, `sepchar`, `useslash` and `fnencode` from its `conf/` directory, so the result matches that Dokuwiki version and configuration.
 
@@ -107,7 +136,7 @@ Pages whose name is empty after cleaning (e.g. `!!!`) are skipped with a warning
 
 Links are written with absolute page ids: an id without a namespace gets a leading `:` (`[[:page]]`, `[text](:page)`), because Dokuwiki resolves ids without `:` relative to the namespace of the current page, so a link from `projects:foo` to `[[page]]` would point to `projects:page`.
 
-### Markdown output
+#### Markdown output
 
 By default the pages are written in Dokuwiki syntax. With `--format markdown` every revision is written as Markdown for the Dokuwiki [commonmark plugin](https://github.com/clockoon/dokuwiki-plugin-commonmark):
 
@@ -125,7 +154,7 @@ By default the pages are written in Dokuwiki syntax. With `--format markdown` ev
 
 The markdowku and mdpage plugins are **not supported**: markdowku crashes on current Dokuwiki releases, mdpage is abandoned.
 
-### Template replacements
+#### Template replacements
 
 MediaWiki templates (`{{...}}`) are not expanded. To replace template strings before conversion, pass a JSON file containing one object that maps each template string to its replacement:
 
@@ -141,7 +170,7 @@ To find out which templates a wiki uses, run yamdwe with `--list_templates` firs
 
 Parser functions (`{{#if:…}}`), magic words (`{{PAGENAME}}`) and template parameters (`{{{1}}}`) are not listed; the template namespace prefix is recognized in any wiki language (e.g. German `{{Vorlage:Hinweis}}`).
 
-### Wikis in other languages
+#### Wikis in other languages
 
 yamdwe reads the namespace names of the source wiki (from the API including aliases, or from the XML dump's `<siteinfo>`) and handles them in any wiki language:
 
@@ -155,7 +184,7 @@ An XML dump contains the localized namespace names but not their aliases (e.g. G
 
 Only the prefix right after `[[` is replaced, case-insensitively like in MediaWiki, so several links on one line and links like `[[:Kategorie:Foo]]` (a link to the category page) are converted too. Your mappings win over the ones read from the wiki.
 
-### Changes to the imported history
+#### Changes to the imported history
 
 By default the imported revision history is left unchanged. Two options add markers on request:
 
@@ -164,7 +193,7 @@ By default the imported revision history is left unchanged. Two options add mark
 
 Revisions whose text was hidden in MediaWiki (revision deletion) are skipped with a warning, because importing them as empty pages would look like the page was blanked. Hidden authors and comments are imported as empty fields.
 
-### Target namespace
+#### Target namespace
 
 By default pages are imported into the root namespace. With `--namespace` all pages, media and internal links are put under one Dokuwiki namespace, e.g. to restrict the imported content with an ACL on that namespace:
 
@@ -172,11 +201,11 @@ By default pages are imported into the root namespace. With `--namespace` all pa
 
 `Projects/Foo` then becomes `intern:projects:foo`, images go to `intern:file:`, and links are written as `[[intern:...]]`. Links to a section of the same page (`[[#Section]]`) are left as they are.
 
-### Main page
+#### Main page
 
 The MediaWiki main page becomes the start page of the target namespace, e.g. `start` or with `--namespace intern` the page `intern:start`, and all links to it are rewritten. The start page name is read from the Dokuwiki setting `$conf['start']` (default `start`). If another MediaWiki page already gets that name, the main page keeps its converted name and yamdwe prints a warning. `--keep_main_page_name` keeps the converted name in any case.
 
-### Running the export
+#### Running the export
 
 If installation goes well it should print the names of pages and images as it is exporting, and finally print "Done". This process can be slow, and can load up the Mediawiki server for large wikis.
 
@@ -188,7 +217,7 @@ Inevitably some content will not import cleanly, so a manual check/edit/cleanup 
 
 For a complete walkthrough, from exporting and packing everything on the MediaWiki host to importing it on a new DokuWiki host (German wiki, Markdown output, `intern:` namespace), see [docs/migrate-german-mediawiki-to-markdown-dokuwiki.md](docs/migrate-german-mediawiki-to-markdown-dokuwiki.md).
 
-## Dokuwiki Plugin Features
+### Dokuwiki Plugin Features
 
 Yamdwe supports some features in Mediawiki that aren't supported by a base Dokuwiki installaton. To display these elements Dokuwiki plugins are required:
 
@@ -197,7 +226,7 @@ Yamdwe supports some features in Mediawiki that aren't supported by a base Dokuw
 
 You only need the plugins for any features that you are using in your Mediawiki and want to keep using as-is.
 
-## Exporting users
+### Exporting users
 
 This step is optional, but it's nice as it matches the user names in the imported revision history with actual users in dokuwiki.
 
@@ -215,27 +244,26 @@ installation.
 
 yamdwe_users exports mediawiki password hashes to a dokuwiki "basicauth" text file. These imported passwords require Dokuwiki version 2014-09-29 "Hrun" or newer. On older Dokuwiki installs the password file format is not compatible and it will break user auth. The best thing to do is to update to 2014-09-29 or newer before running `yamdwe_users.py`.
 
-## Post Import Steps
+### Post Import Steps
 
 * After the export please check for [correct permissions](https://www.dokuwiki.org/install:permissions) on
   the dokuwiki `data/conf/users.auth.php` file and other data/conf files.
 
 * The search index needs to be manually rebuilt with the contents of the new pages. The [searchindex plugin](https://www.dokuwiki.org/plugin:searchindex) can do this.
 
-## Common Manual Cleanup Items
+### Common Manual Cleanup Items
 
 * Page naming and namespaces will probably need some rearranging/renaming to seem "natural" in Dokuwiki. The [move Plugin](https://www.dokuwiki.org/plugin:move) makes this straightforward.
 
 * Some uncommon URL schemes, such as `file://`, are not detected by Dokuwiki as links unless you [add a scheme.local.conf file as described here](https://www.dokuwiki.org/urlschemes)
 
-
-# Known Issues
+## Known Issues
 
 Please check the [Issues list on github](https://github.com/projectgus/yamdwe/issues) to see what's going on.
 
 If you do find a bug or have trouble exporting a wiki then please open an issue there and I (or other yamdwe users) can try and help you out.
 
-## Submitting Good Bug Reports
+### Submitting Good Bug Reports
 
 If the bug is with some Mediawiki markup that doesn't provide the expected Dokuwiki markup, for a good bug report please include:
 
@@ -243,7 +271,7 @@ If the bug is with some Mediawiki markup that doesn't provide the expected Dokuw
 * Desired Dokuwiki markup output.
 * Actual (problematic) Dokuwiki output from yamdwe.
 
-## Better Bug Reports?
+### Better Bug Reports?
 
 Want to put a huge smile on my face and get a massive karma dose by
 submitting an even better bug report? Are you comfortable using git &
@@ -255,7 +283,7 @@ github?
 * Add a commmit which adds the new test case directory.
 * Submit a Pull Request for the test failure. Use the Pull Request description field to explain the problem.
 
-## Best Bug Reports?
+### Best Bug Reports?
 
 If you want to outclass even that bug report, your commit could also add a fix for the conversion problem in yamdwe, so all tests pass including the new one you added! *A+++ would accept Pull Request again!*
 
