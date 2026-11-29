@@ -1,5 +1,7 @@
 # Yet Another Mediawiki to DokuWiki Exporter
 
+[![tests](https://github.com/cookieBerlin/yamdwe/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/cookieBerlin/yamdwe/actions/workflows/tests.yml?query=branch%3Amaster)
+
 Yamdwe is made up of two Python programs to export an existing
 Mediawiki install to a Dokuwiki install.
 
