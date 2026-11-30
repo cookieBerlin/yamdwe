@@ -28,6 +28,7 @@ Mediawiki install to a Dokuwiki install.
     * [Target namespace](#target-namespace)
     * [Main page](#main-page)
     * [Redirects](#redirects)
+    * [Math](#math)
     * [Running the export](#running-the-export)
   * [Dokuwiki Plugin Features](#dokuwiki-plugin-features)
   * [Exporting users](#exporting-users)
@@ -278,6 +279,18 @@ A page is a redirect if its text starts with a redirect word (case-insensitive),
 
 A dump marks redirect pages, so yamdwe warns about pages that MediaWiki considers a redirect but whose text does not start with a known word.
 
+#### Math
+
+`<math>` formulas are written for the Dokuwiki [MathJax plugin](https://www.dokuwiki.org/plugin:mathjax) (checked with [liffiton/dokuwiki-plugin-mathjax](https://github.com/liffiton/dokuwiki-plugin-mathjax) 2026-10-05, MathJax 2.7), in all output formats: `$tex$` inline (on one line, the plugin does not protect inline math over line breaks) and `$$tex$$` for display math (`:<math>`, `<math display="block">` and formulas over several lines). For the commonmark plugin, which removes Markdown escapes also between the dollars, all punctuation in the formula is escaped. Without the plugin the TeX is shown as text.
+
+MathJax typesets everything between two `$` on a page, also in normal text: `costs $5 and $10` or `$HOME and $PATH` would become formulas. If the target has the plugin, yamdwe writes every `$` in text so that the page shows `\$`, which MathJax displays as `$` (its `processEscapes` setting, on by default in the plugin). Code, formulas and image alt texts are not changed. `--mathjax` chooses when:
+
+* `auto` (default): if the target has `lib/plugins/mathjax` and it is not disabled in `conf/plugins.local.php` or `conf/plugins.protected.php`. yamdwe prints a note when it found the plugin.
+* `yes`: always (e.g. if the plugin is installed after the import).
+* `no`: never.
+
+So install the plugin **before** the import, or use `--mathjax yes`. Formulas that use MediaWiki-only TeX commands (e.g. `\R`, `\and`) are not known to MathJax; `<chem>` needs MathJax's mhchem extension.
+
 #### Running the export
 
 If installation goes well it should print the names of pages and images as it is exporting, and finally print "Done". This process can be slow, and can load up the Mediawiki server for large wikis.
@@ -295,7 +308,7 @@ For a complete walkthrough, from exporting and packing everything on the MediaWi
 Yamdwe supports some features in Mediawiki that aren't supported by a base Dokuwiki installaton. To display these elements Dokuwiki plugins are required:
 
 * `<blockquote>` tags in Mediawiki can use the [blockquote plugin](https://www.dokuwiki.org/plugin:blockquote) in Dokuwiki.
-* `<math>` tags in Mediawiki can use the [MathJax plugin](https://www.dokuwiki.org/plugin:mathjax) (or similar) in Dokuwiki.
+* `<math>` tags in Mediawiki can use the [MathJax plugin](https://www.dokuwiki.org/plugin:mathjax) in Dokuwiki (see [Math](#math)).
 
 You only need the plugins for any features that you are using in your Mediawiki and want to keep using as-is.
 
