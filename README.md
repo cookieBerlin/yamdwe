@@ -337,7 +337,7 @@ yamdwe_users exports mediawiki password hashes to a dokuwiki "basicauth" text fi
 * After the export please check for [correct permissions](https://www.dokuwiki.org/install:permissions) on
   the dokuwiki `data/conf/users.auth.php` file and other data/conf files.
 
-* The search index needs to be manually rebuilt with the contents of the new pages. The [searchindex plugin](https://www.dokuwiki.org/plugin:searchindex) can do this.
+* The search index needs to be manually rebuilt with the contents of the new pages: on the server with `php bin/indexer.php -c` in the Dokuwiki directory (run it as the web server user), or with the [searchindex plugin](https://www.dokuwiki.org/plugin:searchindex).
 
 ### Common Manual Cleanup Items
 
