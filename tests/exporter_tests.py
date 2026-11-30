@@ -11,7 +11,7 @@ from unittest import mock
 
 import simplejson
 
-import dokuwiki, mediawiki, names, simplemediawiki
+import dokuwiki, mediawiki, mediawiki_namespaces, names, simplemediawiki
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # small handwritten subset of Dokuwiki's character tables (inc/Utf8/tables/)
@@ -219,6 +219,38 @@ class TemplateReplacementsTest(TempDirTestCase):
         with self.assertRaises(RuntimeError) as ctx:
             self.export(template_replacements=os.path.join(self.tmp, "missing.json"))
         self.assertIn("missing.json", str(ctx.exception))
+
+    def warnings(self, revisions, **kwargs):
+        root = make_dokuwiki_root(tempfile.mkdtemp(dir=self.tmp))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            dokuwiki.Exporter(root, **kwargs).write_pages([{"title": "T", "revisions": revisions}])
+        return [line for line in out.getvalue().splitlines() if line.startswith("WARNING")]
+
+    def test_dropped_templates_warning(self):
+        # Pandoc drops templates: one warning per page with every template left after the replacements
+        path = os.path.join(self.tmp, "templates.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"{{Old}}": "NEW"}, f)
+        revisions = [
+            {"timestamp": "2020-01-02T10:00:00Z", "user": "A", "comment": "", "size": 1, "*": "{{Old}} {{Info|x={{Flag}}}} {{PAGENAME}} {{#if:a|b}}"},
+            {"timestamp": "2020-01-01T10:00:00Z", "user": "A", "comment": "", "size": 1, "*": "{{template:info}} {{Info}}"},
+        ]
+        warnings = self.warnings(revisions, output_format="markdown", template_replacements=path)
+        self.assertEqual(warnings, ["WARNING: Page 'T' uses templates that are not in --template_replacements, the Markdown "
+                                    "converter drops them (see --list_templates): Flag (1 of 2 revisions), Info (2 of 2 revisions)"])
+
+    def test_no_warning_without_templates_or_for_dokuwiki_syntax(self):
+        revisions = [{"timestamp": "2020-01-01T10:00:00Z", "user": "A", "comment": "", "size": 1, "*": "{{Info}}"}]
+        self.assertEqual(self.warnings(revisions), [])
+        revisions[0]["*"] = "no templates"
+        self.assertEqual(self.warnings(revisions, output_format="markdown"), [])
+
+    def test_localized_template_namespace(self):
+        namespace_map = mediawiki_namespaces.NamespaceMap({10: "Vorlage"})
+        revisions = [{"timestamp": "2020-01-01T10:00:00Z", "user": "A", "comment": "", "size": 1, "*": "{{Vorlage:Info}}"}]
+        warnings = self.warnings(revisions, output_format="markdown", namespace_map=namespace_map)
+        self.assertIn("Info (1 of 1 revisions)", warnings[0])
 
 
 class LinkMappingTest(TempDirTestCase):

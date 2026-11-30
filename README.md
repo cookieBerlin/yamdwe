@@ -221,6 +221,8 @@ To find out which templates a wiki uses, run yamdwe with `--list_templates` firs
 
 Parser functions (`{{#if:…}}`), magic words (`{{PAGENAME}}`) and template parameters (`{{{1}}}`) are not listed; the template namespace prefix is recognized in any wiki language (e.g. German `{{Vorlage:Hinweis}}`).
 
+The Markdown output drops every template that is left after the replacements. yamdwe prints one warning per page with these templates and the number of revisions using them, e.g. `WARNING: Page 'Projekte' uses templates that are not in --template_replacements, the Markdown converter drops them (see --list_templates): Info (3 of 5 revisions)`. Map a template call to `""` to drop it on purpose without a warning.
+
 #### Wikis in other languages
 
 yamdwe reads the namespace names of the source wiki (from the API including aliases, or from the XML dump's `<siteinfo>`) and handles them in any wiki language:

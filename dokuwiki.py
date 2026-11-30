@@ -6,13 +6,14 @@ Tested with Dokuwiki 2014-05-05 "Ponder Stibbons".
 Copyright (C) 2014 Angus Gratton
 Licensed under New BSD License as described in the file LICENSE.
 """
-import os, os.path, gzip, re, requests, calendar
+import os, os.path, gzip, re, requests, calendar, collections
 from requests.auth import HTTPBasicAuth
 import mathjax, wikicontent, mdcontent
 import simplemediawiki
 import names
 import mediawiki_namespaces
 import mediawiki_redirects
+import mediawiki_templates
 from pmw2dw import pmw2dw_args, pmw2dw_converter
 
 class Exporter(object):
@@ -58,6 +59,8 @@ class Exporter(object):
         self.output_format = output_format
         self.markdown_flavor = markdown_flavor
         self.markdown_marker = markdown_marker
+        # templates of the current page that the Markdown converter drops (name -> number of revisions)
+        self._dropped_templates = collections.Counter()
         if output_format == "markdown":
             mdcontent.check_pandoc()
 
@@ -253,6 +256,7 @@ class Exporter(object):
         for d in pagedir, metadir, atticdir:
             ensure_directory_exists(d)
         prev_size = 0
+        self._dropped_templates = collections.Counter()
         for index, revision in enumerate(revisions):
             is_current = (index == len(revisions) - 1)
             is_first = (index == 0)
@@ -285,6 +289,10 @@ class Exporter(object):
                 fields = (str(timestamp), "::1", "C" if is_first else "E", changes_title, user, comment, '', str(size - prev_size))
                 print("\t".join(fields), file=f)
             prev_size = size
+        if self._dropped_templates:
+            print("WARNING: Page '%s' uses templates that are not in --template_replacements, the Markdown converter drops them "
+                  "(see --list_templates): %s" % (page['title'], ", ".join(
+                      "%s (%d of %d revisions)" % (name, count, len(revisions)) for name, count in sorted(self._dropped_templates.items()))))
 
 
     def _convert_content(self, title, full_title, text, timestamp):
@@ -299,6 +307,9 @@ class Exporter(object):
             text = mediawiki_redirects.MOVED_TEXT % {"target": target.lstrip(":")}
         if self.output_format == "markdown":
             content = self.pmw2dw_conv.pre_process_markdown(text, identifier)
+            # Pandoc drops templates silently: remember the ones left after --template_replacements
+            self._dropped_templates.update({name for name in (mediawiki_templates.template_name(call, _namespace_map)
+                                                              for call in mediawiki_templates.template_calls(content)) if name})
             content = mdcontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids, flavor=self.markdown_flavor,
                                                     mathjax_plugin=self.mathjax_plugin)
             if self.markdown_marker:

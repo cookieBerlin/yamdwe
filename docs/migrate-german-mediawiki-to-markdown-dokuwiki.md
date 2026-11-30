@@ -70,7 +70,7 @@ Only one archive moves from the source host to the target host. The paths `/var/
          "{{Hinweis|Bitte beachten}}": "''Hinweis:'' Bitte beachten"
        }
 
-   See [Template replacements](../README.md#template-replacements).
+   See [Template replacements](../README.md#template-replacements). During the import, yamdwe warns about every page that still uses a template missing from `templates.json`, because the Markdown output drops it.
 
 5. Import:
 
