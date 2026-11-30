@@ -153,7 +153,7 @@ class DokuwikiTableCellTest(unittest.TestCase):
                 self.assertEqual(self.cell("a<br>b", flavor), r"a\\ b")
                 self.assertEqual(self.cell("<u>u</u> <s>s</s> <sup>p</sup> <sub>b</sub>", flavor), "u <del>s</del> <sup>p</sup> <sub>b</sub>")  # <u> is dropped
                 self.assertEqual(self.cell("<code>c</code> <code>50%%</code>", flavor), "''%%c%%'' ''<nowiki>50%%</nowiki>''")
-                self.assertEqual(self.cell("<math>x^2</math>", flavor), "%%x^2%%")
+                self.assertEqual(self.cell("<math>x^2</math>", flavor), "$x^2$")  # for the MathJax plugin
                 self.assertEqual(self.cell("<span>s</span>", flavor), "s")
 
     def test_short_row_gets_empty_cells(self):

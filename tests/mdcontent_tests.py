@@ -282,6 +282,37 @@ class CoreProtectionTest(unittest.TestCase):
         self.assertIn(r"\_\_z\_\_", out)
 
 
+class MathTest(unittest.TestCase):
+    """ <math> for the DokuWiki MathJax plugin: $tex$ inline, $$tex$$ display (not Pandoc's $`tex`$ or ```math) """
+
+    def test_inline(self):
+        self.assertEqual(convert(r"a <math>x_1 * \frac{a}{b} \\ c|d</math> b").strip(), r"a $x_1 * \frac{a}{b} \\ c|d$ b")
+        # the commonmark plugin removes Markdown escapes, also between the dollars: all punctuation escaped
+        self.assertEqual(convert_cm(r"a <math>x_1 \\ y</math> b").strip(), r"a \$x\_1 \\\\ y\$ b")
+
+    def test_inline_math_is_one_line(self):
+        # the plugin only protects inline math within one line
+        self.assertEqual(convert("<math>a\n  + b</math> x").strip(), "$a + b$ x")
+
+    def test_display(self):
+        self.assertEqual(convert(":<math>E = mc^2</math>").strip(), "$$E = mc^2$$")
+        self.assertEqual(convert('<math display="block">x^2</math>').strip(), "$$x^2$$")
+        self.assertEqual(convert("<math display='block'>a\n\nb</math>").strip(), "$$a\nb$$")  # no empty line inside
+        self.assertEqual(convert_cm(":<math>E = mc^2</math>").strip(), r"\$\$E \= mc\^2\$\$")
+        self.assertEqual(mdcontent.mark_display_math('<math display="inline">x</math>'), '<math display="inline">x</math>')
+
+    def test_tables(self):
+        out = convert("{|\n! A !! B\n|-\n| <math>x^2</math> || <math>a|b</math>\n|}")
+        self.assertIn("| $x^2$ | $a|b$ |", out.replace("  ", " "))
+        self.assertIn(r"\$a\|b\$", convert_cm("{|\n! A !! B\n|-\n| <math>x^2</math> || <math>a|b</math>\n|}"))
+        # in a DokuWiki table cell: one line, also display math
+        self.assertEqual(convert("{|\n| <math>y_1</math> :<math>z\n+1</math>\n|}").strip(), "| $y_1$ $$z +1$$ |")
+
+    def test_headings(self):
+        self.assertEqual(convert("== Formula <math>x^2</math> ==").strip(), "## Formula $x^2$")
+        self.assertEqual(convert_cm("== Formula <math>x^2</math> ==").strip(), r"## Formula \$x\^2\$")
+
+
 class ListTest(unittest.TestCase):
     def test_separator_between_lists(self):
         out = convert_cm("* a\n# one\n## nested")

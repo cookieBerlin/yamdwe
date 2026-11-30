@@ -90,7 +90,7 @@ def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, file
         raise RuntimeError("Unknown Markdown flavor '%s' (supported: %s)" % (flavor, ", ".join(FLAVORS)))
     if not content.strip():
         return ""
-    content = rewrite_galleries(content)
+    content = mark_display_math(rewrite_galleries(content))
     ast = json.loads(_pandoc(["-f", "mediawiki", "-t", "json"], content))
     core = flavor == "core"
     context = {"prefix": namespace_prefix, "page_ids": page_ids or {}, "file_namespace": file_namespace, "title": title, "core": core}
@@ -149,6 +149,44 @@ def rewrite_galleries(text):
             images.append("[[File:%s|%s%s]]" % (name.strip(), size, "|" + captions[-1] if captions else ""))
         return "\n\n" + "\n".join(images) + "\n\n"
     return _GALLERY.sub(gallery, text)
+
+
+# --- Math ---
+#
+# <math> becomes $tex$ (inline) or $$tex$$ (display: ':<math>' or <math display="block">) for the
+# DokuWiki MathJax plugin (https://www.dokuwiki.org/plugin:mathjax), which keeps the TeX away from
+# DokuWiki's parser; MathJax typesets it in the browser. Pandoc's own Markdown math ($`tex`$ and
+# ```math blocks) is not understood there. Pandoc ignores display="block", so such formulas get a
+# marker in front of the TeX before Pandoc reads the text.
+DISPLAY_MARKER = "\\yamdwedisplay "
+_DISPLAY_MATH = re.compile(r"""<math\b([^>]*\bdisplay\s*=\s*["']?block\b[^>]*)>""", re.IGNORECASE)
+
+
+def mark_display_math(text):
+    """ '<math display="block">x</math>' -> '<math display="block">\\yamdwedisplay x</math>' """
+    return _DISPLAY_MATH.sub(lambda match: "<math%s>%s" % (match.group(1), DISPLAY_MARKER), text)
+
+
+def math_text(math_type, tex, single_line=False):
+    """
+    MathJax delimiters for a Pandoc Math node: '$tex$' (on one line, the plugin does not protect
+    inline math over line breaks) or '$$tex$$' (without empty lines, which would end the paragraph)
+    """
+    display = math_type == "DisplayMath" or tex.startswith(DISPLAY_MARKER)
+    if tex.startswith(DISPLAY_MARKER):
+        tex = tex[len(DISPLAY_MARKER):]
+    tex = tex.strip()
+    if not display or single_line:
+        tex = " ".join(tex.split())
+    else:
+        tex = "\n".join(line for line in tex.splitlines() if line.strip())
+    return ("$$%s$$" if display else "$%s$") % tex
+
+
+def _math(node, core):
+    """ Raw Markdown for a Math node; the commonmark plugin removes Markdown escapes, so there all punctuation is escaped """
+    text = math_text(node["c"][0]["t"], node["c"][1])
+    return RawInline("markdown", text if core else MARKDOWN_PUNCTUATION.sub(r"\\\1", text))
 
 
 def _split_prefix(target):
@@ -344,7 +382,13 @@ def _core_image(alt, target):
 
 def _heading(level, inlines):
     """ core: a raw Markdown heading; DokuWiki shows the text as it is (a closing ' #' keeps a trailing '#') """
-    inlines = walk(inlines, lambda key, value, fmt, meta: [] if key in ("Note", "RawInline") else None, "", {})
+    def plain(key, value, fmt, meta):
+        if key in ("Note", "RawInline"):
+            return []
+        if key == "Math":
+            return Str(math_text(value[0]["t"], value[1], single_line=True))
+        return None
+    inlines = walk(inlines, plain, "", {})
     text = " ".join(stringify(inlines).split())
     return RawBlock("markdown", ("#" * level + " " + text + (" #" if text.endswith("#") else "")).rstrip())
 
@@ -386,6 +430,8 @@ def _protect_inlines(inlines, at_line_start=False, core=False):
             node = {"t": t, "c": [c[0], _protect_inlines(c[1], core=core)]}
         elif t == "Span":
             node = {"t": t, "c": [c[0], _protect_inlines(c[1], core=core)]}
+        elif t == "Math":
+            node = _math(node, core)
         elif t == "Note" and core:
             # DokuWiki's own Markdown has no [^1] footnotes; DokuWiki's ((...)) works in 'md+dw'
             node = RawInline("markdown", "((%s))" % _dw_blocks(c, core))
@@ -421,7 +467,8 @@ def _protect_blocks(blocks, core=False):
         elif t == "Header" and core:
             node = _heading(c[0], c[2])
         elif t == "Header":
-            node = {"t": t, "c": [c[0], c[1], [x for x in c[2] if x.get("t") != "RawInline"]]}
+            inlines = [x for x in c[2] if x.get("t") != "RawInline"]
+            node = {"t": t, "c": [c[0], c[1], [_math(x, core) if x.get("t") == "Math" else x for x in inlines]]}
         elif t == "CodeBlock":
             # indented code blocks are parsed as DokuWiki syntax by the plugin, fenced ones are not
             node = _fenced_code(c[0], c[1])
@@ -606,7 +653,7 @@ def _dw_inlines(inlines, core=False):
         elif t == "SmallCaps":  # Dokuwiki has no small caps: keep the text
             parts.append(_dw_inlines(c, core))
         elif t == "Math":
-            parts.append(_dw_text(c[1]))
+            parts.append(math_text(c[0]["t"], c[1], single_line=True))
         elif t == "RawInline" and c[0] == "html":
             tag = c[1].strip().lower()
             if tag in KEEP_HTML:
