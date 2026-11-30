@@ -1,5 +1,3 @@
-A claim.[^1]
+A claim.((The source.))
 
 [Category page](category:test)
-
-[^1]: The source.

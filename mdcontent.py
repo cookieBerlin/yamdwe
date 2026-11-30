@@ -278,7 +278,7 @@ def _action(key, value, context):
         # [attr, caption, blocks]: keep only the blocks (the image); pandocfilters walks the replacement
         return value[2]
     if key == "RawBlock" and value[0] == "html" and value[1].strip().lower().startswith("<references"):
-        return []  # footnotes are written by the Markdown writer
+        return []  # footnotes are written where they are (core) or by the Markdown writer (commonmark)
     return None
 
 
@@ -366,6 +366,9 @@ def _protect_inlines(inlines, at_line_start=False, core=False):
             node = {"t": t, "c": [c[0], _protect_inlines(c[1], core=core)]}
         elif t == "Span":
             node = {"t": t, "c": [c[0], _protect_inlines(c[1], core=core)]}
+        elif t == "Note" and core:
+            # DokuWiki's own Markdown has no [^1] footnotes; DokuWiki's ((...)) works in 'md+dw'
+            node = RawInline("markdown", "((%s))" % _dw_blocks(c, core))
         elif t == "Note":
             node = {"t": t, "c": _protect_blocks(c, core)}
         out.append(node)
@@ -421,7 +424,7 @@ def _protect_blocks(blocks, core=False):
             out.extend(_protect_blocks(c[1], core))
             continue
         elif t == "Table":
-            if _is_simple_table(node):
+            if _is_simple_table(node, core):
                 node = _protect_table(node, core)
             else:
                 out.extend(_dokuwiki_table(node, core))
@@ -464,7 +467,13 @@ def _rows(node):
     return [r[1] for r in head[1]], [r[1] for r in body_rows], [r[1] for r in foot[1]]
 
 
-def _is_simple_table(node):
+def _contains_note(blocks):
+    found = []
+    walk(blocks, lambda key, value, fmt, meta: found.append(1) if key == "Note" else None, "", {})
+    return bool(found)
+
+
+def _is_simple_table(node, core=False):
     head, body, foot = _rows(node)
     if len(head) != 1 or foot:
         return False
@@ -477,6 +486,8 @@ def _is_simple_table(node):
                 return False
             if _contains_dokuwiki_link(blocks):
                 return False  # the '|' of [[id|label]] would end the cell of a GFM table
+            if core and _contains_note(blocks):
+                return False  # a footnote ((...)) is written in DokuWiki syntax and may contain [[id|label]]
     return True
 
 

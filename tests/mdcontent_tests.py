@@ -137,9 +137,19 @@ class ConversionTest(unittest.TestCase):
         self.assertEqual(convert(line).strip(), line.strip())
 
     def test_references_tag_removed(self):
-        out = convert("A.<ref>Source</ref>\n\n<references />")
+        out = convert_cm("A.<ref>Source</ref>\n\n<references />")
         self.assertNotIn("references", out)
         self.assertIn("[^1]: Source", out)
+        self.assertEqual(convert("A.<ref>Source</ref>\n\n<references />").strip(), "A.((Source))")
+
+    def test_footnotes_core(self):
+        # DokuWiki's own Markdown has no [^1] footnotes: DokuWiki ((...)) with DokuWiki syntax inside
+        self.assertEqual(convert("A.<ref>See [[Zürich Café|here]], ''x'' a|b.</ref>").strip(),
+                         "A.((See [[:zuerich_cafe|here]], //x// %%a|b.%%))")
+        self.assertEqual(convert("A.<ref>One\n\nTwo</ref>").strip(), r"A.((One \\ Two))")
+        # in a table the footnote's [[id|label]] would end a GFM cell: DokuWiki table syntax
+        self.assertEqual(convert("{|\n! A\n|-\n| x<ref>[[Page|p]]</ref>\n|}").strip(), "^ A ^\n| x(([[:page|p]])) |")
+        self.assertTrue(convert_cm("{|\n! A\n|-\n| x<ref>[[Page|p]]</ref>\n|}").startswith("| A"))
 
     def test_pandoc(self):
         self.assertTrue(os.path.isfile(mdcontent.pandoc_path()))
