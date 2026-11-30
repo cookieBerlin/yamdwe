@@ -11,7 +11,7 @@ Run with:  .venv/bin/python -m unittest tests.mdcontent_tests
 import contextlib, io, os, shutil, sys, tempfile, unittest
 from unittest import mock
 
-import dokuwiki, mdcontent, names
+import dokuwiki, mathjax, mdcontent, names
 from pandocfilters import RawInline, Str
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -299,7 +299,7 @@ class MathTest(unittest.TestCase):
         self.assertEqual(convert('<math display="block">x^2</math>').strip(), "$$x^2$$")
         self.assertEqual(convert("<math display='block'>a\n\nb</math>").strip(), "$$a\nb$$")  # no empty line inside
         self.assertEqual(convert_cm(":<math>E = mc^2</math>").strip(), r"\$\$E \= mc\^2\$\$")
-        self.assertEqual(mdcontent.mark_display_math('<math display="inline">x</math>'), '<math display="inline">x</math>')
+        self.assertEqual(mathjax.mark_display_math('<math display="inline">x</math>'), '<math display="inline">x</math>')
 
     def test_tables(self):
         out = convert("{|\n! A !! B\n|-\n| <math>x^2</math> || <math>a|b</math>\n|}")

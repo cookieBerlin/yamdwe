@@ -6,7 +6,7 @@ Uses mwlib to parse the Mediawiki markup.
 Copyright (C) 2014 Angus Gratton
 Licensed under New BSD License as described in the file LICENSE.
 """
-import re, dokuwiki, visitor
+import re, dokuwiki, mathjax, visitor
 from mwlib.parser import *
 from mwlib.parser.refine import uparser
 
@@ -139,7 +139,19 @@ def convert(style, context, trailing_newline):
     if formatter is None:
         print("WARNING: Ignoring unknown formatter %s" % style.caption)
         formatter = ("","")
+    if style.caption == ":":
+        # ':<math>...</math>' is MediaWiki's way to write a formula on its own line
+        first = _first_leaf(style)
+        if isinstance(first, Math):
+            first.display = True
     return formatter[0] + convert_children(style, context) + formatter[1]
+
+
+def _first_leaf(node):
+    """ The first node below node that has no children (or a Math node) """
+    while node.children and not isinstance(node, Math):
+        node = node.children[0]
+    return node
 
 @visitor.when(NamedURL)
 def convert(url, context, trailing_newline):
@@ -296,15 +308,11 @@ def convert(tag, context, trailing_newline):
 @visitor.when(Math)
 def convert(node, context, trailing_newline):
     """
-    Convert <math></math> tags for rendering of math terms
-    there are a couple of extension to support this in dokuwiki
-    tested successfully with MathJax plugin
+    <math> for the DokuWiki MathJax plugin (see mathjax.py): $tex$ inline, $$tex$$ for display
+    math (':<math>', <math display="block">, or a formula over several lines)
     """
-    if "\n" in node.math:
-        # multiple lines are a formula block
-        return "$$" + node.math + "$$"
-    # anything else is inline term
-    return "$" + node.math + "$"
+    display = getattr(node, "display", False) or (node.vlist or {}).get("display") == "block" or "\n" in node.math.strip()
+    return mathjax.math_text(node.math, display)
 
 
 @visitor.when(Caption)

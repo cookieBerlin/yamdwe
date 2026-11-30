@@ -23,7 +23,7 @@ import json, os, re, subprocess
 
 from pandocfilters import walk, stringify, Link, Image, Str, Strong, Para, RawInline, RawBlock
 
-import dokuwiki
+import dokuwiki, mathjax
 
 MIN_PANDOC_VERSION = (3, 1)
 MARKDOWN_MARKER = "<!DOCTYPE markdown>"
@@ -90,7 +90,7 @@ def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, file
         raise RuntimeError("Unknown Markdown flavor '%s' (supported: %s)" % (flavor, ", ".join(FLAVORS)))
     if not content.strip():
         return ""
-    content = mark_display_math(rewrite_galleries(content))
+    content = mathjax.mark_display_math(rewrite_galleries(content))
     ast = json.loads(_pandoc(["-f", "mediawiki", "-t", "json"], content))
     core = flavor == "core"
     context = {"prefix": namespace_prefix, "page_ids": page_ids or {}, "file_namespace": file_namespace, "title": title, "core": core}
@@ -154,33 +154,13 @@ def rewrite_galleries(text):
 # --- Math ---
 #
 # <math> becomes $tex$ (inline) or $$tex$$ (display: ':<math>' or <math display="block">) for the
-# DokuWiki MathJax plugin (https://www.dokuwiki.org/plugin:mathjax), which keeps the TeX away from
-# DokuWiki's parser; MathJax typesets it in the browser. Pandoc's own Markdown math ($`tex`$ and
-# ```math blocks) is not understood there. Pandoc ignores display="block", so such formulas get a
-# marker in front of the TeX before Pandoc reads the text.
-DISPLAY_MARKER = "\\yamdwedisplay "
-_DISPLAY_MATH = re.compile(r"""<math\b([^>]*\bdisplay\s*=\s*["']?block\b[^>]*)>""", re.IGNORECASE)
-
-
-def mark_display_math(text):
-    """ '<math display="block">x</math>' -> '<math display="block">\\yamdwedisplay x</math>' """
-    return _DISPLAY_MATH.sub(lambda match: "<math%s>%s" % (match.group(1), DISPLAY_MARKER), text)
+# DokuWiki MathJax plugin (see mathjax.py). Pandoc's own Markdown math ($`tex`$ and ```math
+# blocks) is not understood there.
 
 
 def math_text(math_type, tex, single_line=False):
-    """
-    MathJax delimiters for a Pandoc Math node: '$tex$' (on one line, the plugin does not protect
-    inline math over line breaks) or '$$tex$$' (without empty lines, which would end the paragraph)
-    """
-    display = math_type == "DisplayMath" or tex.startswith(DISPLAY_MARKER)
-    if tex.startswith(DISPLAY_MARKER):
-        tex = tex[len(DISPLAY_MARKER):]
-    tex = tex.strip()
-    if not display or single_line:
-        tex = " ".join(tex.split())
-    else:
-        tex = "\n".join(line for line in tex.splitlines() if line.strip())
-    return ("$$%s$$" if display else "$%s$") % tex
+    """ MathJax delimiters for a Pandoc Math node (InlineMath or DisplayMath) """
+    return mathjax.math_text(tex, math_type == "DisplayMath", single_line)
 
 
 def _math(node, core):

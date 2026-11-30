@@ -204,6 +204,21 @@ class WikicontentEdgeTest(unittest.TestCase):
             result = wikicontent.convert_pagecontent("test", text)
         return result, out.getvalue()
 
+    def test_math(self):
+        # for the MathJax plugin: $tex$ inline, $$tex$$ for ':<math>', display="block" and formulas over several lines
+        cases = [
+            ("a <math>x_1 \\\\ y</math> b", "a $x_1 \\\\ y$ b"),
+            (":<math>E = mc^2</math>", "$$E = mc^2$$"),
+            (":<math>x</math> and text", "$$x$$ and text"),
+            (": text <math>z</math>", " text $z$"),
+            ('<math display="block">x^2</math>', "$$x^2$$"),
+            ("<math>a\n\nb</math>", "$$a\nb$$"),
+            ("{|\n| <math>a|b</math> || x\n|}", "| $a|b$| x |\n"),
+        ]
+        for text, expected in cases:
+            with self.subTest(text=text):
+                self.assertEqual(self.convert(text)[0], expected)
+
     def test_constructs(self):
         cases = [
             ("<p>para one</p>", "para one\n"),
