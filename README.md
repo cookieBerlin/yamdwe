@@ -7,8 +7,6 @@ Mediawiki install to a Dokuwiki install.
 
 **yamde needs a new maintainer** - I've gotten busy with other responsibilities and I'm not giving yamdwe the attention it deserves. It's mostly mature software, the only issue is occasionally content in some wikis that doesn't convert properly. Yamdwe has automated tests and continuous integration so it's not too painful to add bugfixes, the usual slow point is investigating behaviour of mediawiki installs that aren't publically available. If you're interested in helping out then please get in touch, or just browse the [Issues](https://github.com/projectgus/yamdwe/issues) list and maybe send some PRs! Any active maintainer will be gladly credited and/or I'll transfer the repo to you if you'd like that. *-- Angus*
 
-This is a hacked-together version that was able to convert part of a Mediawiki to a Dokuwiki in 2026-02 with Python 3.11.  More details in [my notes](extras/media2dokuwiki_notes.txt). *-- Amoeba*
-
 ## Contents
 
 * [Features](#features)
@@ -21,6 +19,7 @@ This is a hacked-together version that was able to convert part of a Mediawiki t
   * [Exporting pages & images](#exporting-pages--images)
     * [Exporting from an XML dump](#exporting-from-an-xml-dump)
     * [Images from MediaWiki's images/ directory](#images-from-mediawikis-images-directory)
+    * [Exporting part of a wiki](#exporting-part-of-a-wiki)
     * [Page names](#page-names)
     * [Markdown output](#markdown-output)
     * [Template replacements](#template-replacements)
@@ -135,6 +134,20 @@ By default yamdwe downloads the current version of each image via the API. With 
     yamdwe.py --images_dir images/ dump.xml DOKUWIKI_ROOT_PATH
 
 Keep the file modification times when copying (`rsync -a`, `cp -p`): the upload time of the first version of each file comes from them. The upload times of all later versions come from the names of the archived files (`images/archive/.../<timestamp>!<name>`), which record when a version was replaced. `thumb/`, `temp/` and `deleted/` are ignored. Each version is stored like Dokuwiki does it: the current file in `data/media/`, every version in `data/media_attic/` and one line per version in `data/media_meta/<name>.changes`. Files without an extension keep only their current version.
+
+#### Exporting part of a wiki
+
+`--partial_pages FILE` exports only the pages listed in a JSON file instead of all pages. It works with the API and with an XML dump. Each entry needs `pageid` and `title` for the API; with a dump, either one is enough:
+
+    [{"pageid": 12, "title": "Main Page"}, {"pageid": 34, "title": "Projects/Foo"}]
+
+* Write titles with spaces, not underscores (`Main Page`, not `Main_Page`), like MediaWiki's API and dumps do.
+* MediaWiki's `list=allpages` only returns the pages of one namespace (by default the main namespace), so a list built with it contains no category pages or pages from other namespaces.
+* If several pages look like they have the same title, `index.php?title=Foo&curid=1234` on the MediaWiki shows the page with id 1234.
+
+`--partial_images FILE` does the same for images, with entries like `{"name": "Logo.png", "url": "https://wiki.example.org/images/a/a1/Logo.png", "timestamp": "2020-01-01T10:00:00Z"}`. The scripts in `extras/` were used to build such lists.
+
+When exporting through the API, `--query_delay SECONDS` waits between requests to give the MediaWiki server a break.
 
 #### Page names
 
