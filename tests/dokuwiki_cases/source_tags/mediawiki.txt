@@ -1,0 +1,11 @@
+Some code:
+<source lang="python">
+def hello(name):
+    print("Hello " + name)  # [[not a link]], **not bold**
+</source>
+
+<syntaxhighlight lang="Bash">echo $HOME</syntaxhighlight>
+
+<source>
+<nowiki>kept</nowiki> as it is
+</source>

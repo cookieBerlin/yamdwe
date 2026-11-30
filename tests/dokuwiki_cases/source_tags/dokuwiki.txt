@@ -1,0 +1,18 @@
+Some code:
+
+<code python>
+def hello(name):
+    print("Hello " + name)  # [[not a link]], **not bold**
+</code>
+
+
+<code bash>
+echo $HOME
+</code>
+
+
+<code>
+<nowiki>kept</nowiki> as it is
+</code>
+
+

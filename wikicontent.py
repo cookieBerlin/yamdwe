@@ -305,6 +305,15 @@ def convert(tag, context, trailing_newline):
         if tag.tagname in ("tt", "code"):
             return pre + convert_code_children(tag, context) + post
         return pre + convert_children(tag, context) + post
+    elif tag.tagname == "source":
+        # <source> and <syntaxhighlight> (mwlib reads both as 'source'): a DokuWiki code block with the
+        # language for highlighting. mwlib drops the 'inline' attribute, so it is always a block (like
+        # Pandoc's Markdown output)
+        lang = re.sub(r"[^a-z0-9_+#-]", "", ((tag.vlist or {}).get("lang") or "").lower())
+        code = convert_code_children(tag, context).strip("\n")
+        # MediaWiki shows <nowiki> inside a code block as it is
+        code = re.sub(r"<__yamdwe_nowiki>([0-9]+)</__yamdwe_nowiki>", lambda m: context["nowiki_plaintext"][int(m.group(1))], code)
+        return "<code%s>\n%s\n</code>\n" % (" " + lang if lang else "", code)
     elif tag._text is not None:
         if tag._text.replace(" ","").replace("/","") == "<br>":
             return "\n" # this is a oneoff hack for one wiki page covered in <br/>
