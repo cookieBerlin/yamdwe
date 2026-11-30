@@ -139,22 +139,25 @@ class GalleryTest(unittest.TestCase):
 class DokuwikiTableCellTest(unittest.TestCase):
     """ Text formats in cells of tables that are written in DokuWiki syntax """
 
-    def cell(self, text):
-        # a table without header row is written in DokuWiki syntax
-        out = markdown("{|\n| %s\n|}" % text)
-        self.assertTrue(out.startswith("```dokuwiki\n| ") and out.endswith(" |\n```"), out)
-        return out[len("```dokuwiki\n| "):-len(" |\n```")]
+    def cell(self, text, flavor="core"):
+        # a table without header row is written in DokuWiki syntax (commonmark: in a ```dokuwiki block)
+        out = markdown("{|\n| %s\n|}" % text, flavor)
+        start, end = ("| ", " |") if flavor == "core" else ("```dokuwiki\n| ", " |\n```")
+        self.assertTrue(out.startswith(start) and out.endswith(end), out)
+        return out[len(start):-len(end)]
 
     def test_formats_from_mediawiki(self):
-        self.assertEqual(self.cell("a<br>b"), r"a\\ b")
-        self.assertEqual(self.cell("<u>u</u> <s>s</s> <sup>p</sup> <sub>b</sub>"), "u <del>s</del> <sup>p</sup> <sub>b</sub>")  # <u> is dropped
-        self.assertEqual(self.cell("<code>c</code> <code>50%%</code>"), "''%%c%%'' ''<nowiki>50%%</nowiki>''")
-        self.assertEqual(self.cell("<math>x^2</math>"), "%%x^2%%")
-        self.assertEqual(self.cell("<span>s</span>"), "s")
+        for flavor in ("core", "commonmark"):
+            with self.subTest(flavor=flavor):
+                self.assertEqual(self.cell("a<br>b", flavor), r"a\\ b")
+                self.assertEqual(self.cell("<u>u</u> <s>s</s> <sup>p</sup> <sub>b</sub>", flavor), "u <del>s</del> <sup>p</sup> <sub>b</sub>")  # <u> is dropped
+                self.assertEqual(self.cell("<code>c</code> <code>50%%</code>", flavor), "''%%c%%'' ''<nowiki>50%%</nowiki>''")
+                self.assertEqual(self.cell("<math>x^2</math>", flavor), "%%x^2%%")
+                self.assertEqual(self.cell("<span>s</span>", flavor), "s")
 
     def test_short_row_gets_empty_cells(self):
-        out = markdown("{|\n| a || b\n|-\n| c\n|}")
-        self.assertEqual(out, "```dokuwiki\n| a | b |\n| c | |\n```")
+        self.assertEqual(markdown("{|\n| a || b\n|-\n| c\n|}"), "| a | b |\n| c | |")
+        self.assertEqual(markdown("{|\n| a || b\n|-\n| c\n|}", "commonmark"), "```dokuwiki\n| a | b |\n| c | |\n```")
 
     def test_row_with_missing_cells(self):
         # Pandoc fills short rows with empty cells; a row that still has fewer cells gets empty ones
@@ -174,6 +177,10 @@ class DokuwikiTableCellTest(unittest.TestCase):
         raw = [RawInline("html", "<sup>"), RawInline("html", "<s>"), RawInline("html", "<br/>"), RawInline("html", "<font>")]
         self.assertEqual(mdcontent._dw_inlines([quoted, Space(), cite, underline, strikeout, latex] + raw), "'q' cite__u__<del>s</del><sup><del>\\\\ ")
         self.assertEqual(mdcontent._dw_inlines([Str("a"), Space(), smallcaps]), "a SC")
+        # core ('md+dw'): '__' is bold, so underlined text keeps only its text
+        self.assertEqual(mdcontent._dw_inlines([underline, strikeout, Space(), smallcaps], core=True), "u<del>s</del> SC")
+        quote_blocks = [{"t": "BlockQuote", "c": [Para([underline])]}, {"t": "Header", "c": [2, ["", [], []], [underline]]}]
+        self.assertEqual(mdcontent._dw_blocks(quote_blocks, core=True), r"u \\ **u**")
 
     def test_blocks_built_by_hand(self):
         blocks = [

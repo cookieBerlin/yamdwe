@@ -244,25 +244,29 @@ class ListTest(unittest.TestCase):
 
 class TableTest(unittest.TestCase):
     def test_simple_table_is_gfm(self):
-        out = convert("{|\n! A !! B\n|-\n| 1 || 2\n|}")
-        self.assertTrue(out.startswith("| A"))
-        self.assertNotIn("dokuwiki", out)
+        for out in (convert("{|\n! A !! B\n|-\n| 1 || 2\n|}"), convert_cm("{|\n! A !! B\n|-\n| 1 || 2\n|}")):
+            self.assertTrue(out.startswith("| A"))
+            self.assertNotIn("dokuwiki", out)
 
     def test_colspan_rowspan(self):
-        out = convert('{|\n! colspan="2" | Head\n|-\n| rowspan="2" | tall || x\n|-\n| y\n|-\n| colspan="2" | wide\n|}')
-        self.assertEqual(out.strip(), "```dokuwiki\n^ Head ^^\n| tall | x |\n| ::: | y |\n| wide ||\n```")
+        # core reads DokuWiki tables directly, the commonmark plugin needs a ```dokuwiki block
+        source = '{|\n! colspan="2" | Head\n|-\n| rowspan="2" | tall || x\n|-\n| y\n|-\n| colspan="2" | wide\n|}'
+        self.assertEqual(convert(source).strip(), "^ Head ^^\n| tall | x |\n| ::: | y |\n| wide ||")
+        self.assertEqual(convert_cm(source).strip(), "```dokuwiki\n^ Head ^^\n| tall | x |\n| ::: | y |\n| wide ||\n```")
 
     def test_no_header_and_cell_content(self):
-        out = convert("{|\n| '''b''' ''i'' [[Page|label]] || __x__<ref>note</ref>\n|}")
-        self.assertEqual(out.strip(), "```dokuwiki\n| **b** //i// [[:page|label]] | %%__x__%%((note)) |\n```")
+        source = "{|\n| '''b''' ''i'' [[Page|label]] || __x__<ref>note</ref>\n|}"
+        self.assertEqual(convert(source).strip(), "| **b** //i// [[:page|label]] | %%__x__%%((note)) |")
+        self.assertEqual(convert_cm(source).strip(), "```dokuwiki\n| **b** //i// [[:page|label]] | %%__x__%%((note)) |\n```")
 
     def test_list_in_cell(self):
         out = convert("{|\n! A\n|-\n|\n* x\n* y\n|}")
         self.assertIn(r"| - x \\ - y |", out)
 
     def test_caption_above_table(self):
-        out = convert('{|\n|+ The caption\n! A !! B\n|-\n| colspan="2" | wide\n|}')
-        self.assertTrue(out.startswith("The caption\n\n```dokuwiki\n"))
+        source = '{|\n|+ The caption\n! A !! B\n|-\n| colspan="2" | wide\n|}'
+        self.assertTrue(convert(source).startswith("The caption\n\n^ A ^ B ^\n"))
+        self.assertTrue(convert_cm(source).startswith("The caption\n\n```dokuwiki\n"))
 
 
 class ExporterMarkdownTest(unittest.TestCase):

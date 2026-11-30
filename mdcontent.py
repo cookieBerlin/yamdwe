@@ -449,8 +449,9 @@ def _protect_table(node, core=False):
 #
 # Simple tables (one header row, no merged cells, one line of text per cell) are written as GFM
 # tables. Everything else would become an HTML table, which DokuWiki shows as text, so such tables
-# are written in DokuWiki table syntax inside a ```dokuwiki block, which the commonmark plugin
-# passes to DokuWiki unchanged (colspan: empty following cells, rowspan: ':::' in the cells below).
+# are written in DokuWiki table syntax (colspan: empty following cells, rowspan: ':::' in the cells
+# below). core ('md+dw') reads DokuWiki tables directly; the commonmark plugin needs them inside a
+# ```dokuwiki block, which it passes to DokuWiki unchanged.
 
 
 def _rows(node):
@@ -480,7 +481,7 @@ def _is_simple_table(node):
 
 
 def _dokuwiki_table(node, core=False):
-    """ Blocks for a table in DokuWiki syntax: the caption (as a paragraph above the table) and a ```dokuwiki block """
+    """ Blocks for a table in DokuWiki syntax: the caption (as a paragraph above the table) and the table (commonmark: in a ```dokuwiki block) """
     attr, caption, colspecs, head, bodies, foot = node["c"]
     head_rows, body_rows, foot_rows = _rows(node)
     rows = [(row, True) for row in head_rows] + [(row, False) for row in body_rows + foot_rows]
@@ -504,7 +505,7 @@ def _dokuwiki_table(node, core=False):
                 continue
             rowspan, colspan = cell[2], max(cell[3], 1)
             marker = "^" if is_head else "|"
-            line.append("%s %s " % (marker, _dw_blocks(cell[4])))
+            line.append("%s %s " % (marker, _dw_blocks(cell[4], core)))
             for extra in range(1, colspan):
                 line.append(marker)  # an empty following cell spans the previous one
             if rowspan > 1:
@@ -520,18 +521,19 @@ def _dokuwiki_table(node, core=False):
     caption_blocks = caption[1]
     if caption_blocks:
         blocks.extend(_protect_blocks([{"t": "Para", "c": b["c"]} if b["t"] == "Plain" else b for b in caption_blocks], core))
-    blocks.append(_fenced_code(["", ["dokuwiki"], []], text, keep_info=True))
+    blocks.append(RawBlock("markdown", text) if core else _fenced_code(["", ["dokuwiki"], []], text, keep_info=True))
     return blocks
 
 
 def _dw_text(text):
-    """ Literal text in DokuWiki syntax (inside a ```dokuwiki block, no Markdown escaping) """
+    """ Literal text in DokuWiki syntax (no Markdown escaping) """
     if DOKUWIKI_MARKUP.search(text) or DOKUWIKI_LINE_START.search(text):
         return "<nowiki>%s</nowiki>" % text if "%%" in text else "%%%%%s%%%%" % text
     return text
 
 
-def _dw_inlines(inlines):
+def _dw_inlines(inlines, core=False):
+    """ Inline nodes in DokuWiki syntax; core: '__' is bold in Markdown-preferred DokuWiki, so there is no underline """
     parts = []
     for node in inlines:
         t, c = node.get("t"), node.get("c")
@@ -542,21 +544,21 @@ def _dw_inlines(inlines):
         elif t == "LineBreak":
             parts.append("\\\\ ")
         elif t == "Emph":
-            parts.append("//%s//" % _dw_inlines(c))
+            parts.append("//%s//" % _dw_inlines(c, core))
         elif t == "Strong":
-            parts.append("**%s**" % _dw_inlines(c))
+            parts.append("**%s**" % _dw_inlines(c, core))
         elif t == "Underline":
-            parts.append("__%s__" % _dw_inlines(c))
+            parts.append(_dw_inlines(c, core) if core else "__%s__" % _dw_inlines(c))
         elif t == "Strikeout":
-            parts.append("<del>%s</del>" % _dw_inlines(c))
+            parts.append("<del>%s</del>" % _dw_inlines(c, core))
         elif t == "Superscript":
-            parts.append("<sup>%s</sup>" % _dw_inlines(c))
+            parts.append("<sup>%s</sup>" % _dw_inlines(c, core))
         elif t == "Subscript":
-            parts.append("<sub>%s</sub>" % _dw_inlines(c))
+            parts.append("<sub>%s</sub>" % _dw_inlines(c, core))
         elif t == "Code":
             parts.append("''%%%%%s%%%%''" % c[1] if "%%" not in c[1] else "''<nowiki>%s</nowiki>''" % c[1])
         elif t == "Link":
-            label = _dw_inlines(c[1]).replace("|", "/").replace("]]", "] ]")
+            label = _dw_inlines(c[1], core).replace("|", "/").replace("]]", "] ]")
             parts.append("[[%s|%s]]" % (c[2][0], label) if label else "[[%s]]" % c[2][0])
         elif t == "Image":
             alt = _text(c[1])
@@ -564,14 +566,14 @@ def _dw_inlines(inlines):
         elif _is_dokuwiki_link(node):
             parts.append(c[1])
         elif t == "Note":
-            parts.append("((%s))" % _dw_blocks(c))
+            parts.append("((%s))" % _dw_blocks(c, core))
         elif t == "Quoted":
             quote = '"' if c[0]["t"] == "DoubleQuote" else "'"
-            parts.append(quote + _dw_inlines(c[1]) + quote)
+            parts.append(quote + _dw_inlines(c[1], core) + quote)
         elif t in ("Span", "Cite"):
-            parts.append(_dw_inlines(c[1]))
+            parts.append(_dw_inlines(c[1], core))
         elif t == "SmallCaps":  # Dokuwiki has no small caps: keep the text
-            parts.append(_dw_inlines(c))
+            parts.append(_dw_inlines(c, core))
         elif t == "Math":
             parts.append(_dw_text(c[1]))
         elif t == "RawInline" and c[0] == "html":
@@ -585,23 +587,23 @@ def _dw_inlines(inlines):
     return "".join(parts)
 
 
-def _dw_blocks(blocks):
+def _dw_blocks(blocks, core=False):
     """ Cell content in DokuWiki syntax; several blocks or list items become lines with forced line breaks """
     lines = []
     for block in blocks:
         t, c = block.get("t"), block.get("c")
         if t in ("Plain", "Para"):
-            lines.append(_dw_inlines(c))
+            lines.append(_dw_inlines(c, core))
         elif t in ("BulletList", "OrderedList"):
             items = c if t == "BulletList" else c[1]
             for number, item in enumerate(items, 1):
-                lines.append(("- " if t == "BulletList" else "%d. " % number) + _dw_blocks(item))
+                lines.append(("- " if t == "BulletList" else "%d. " % number) + _dw_blocks(item, core))
         elif t == "CodeBlock":
             lines.append("''%%%%%s%%%%''" % c[1].replace("\n", " "))
         elif t in ("BlockQuote", "Div"):
-            lines.append(_dw_blocks(c if t == "BlockQuote" else c[1]))
+            lines.append(_dw_blocks(c if t == "BlockQuote" else c[1], core))
         elif t == "Header":
-            lines.append("**%s**" % _dw_inlines(c[2]))
+            lines.append("**%s**" % _dw_inlines(c[2], core))
         elif t == "Table":
             lines.append("(nested table)")
     return " \\\\ ".join(line.strip() for line in lines if line.strip())
