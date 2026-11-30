@@ -29,6 +29,7 @@ MARKDOWN_MARKER = "<!DOCTYPE markdown>"
 FILE_PREFIXES = ("file", "image", "media")
 CATEGORY_PREFIX = "category"
 SPECIAL_NAMESPACE = -1  # mediawiki_namespaces.SPECIAL
+FILE_NAMESPACE = 6  # mediawiki_namespaces.FILE
 
 _pandoc_path = None
 
@@ -81,11 +82,64 @@ def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, file
     """
     if not content.strip():
         return ""
+    content = rewrite_galleries(content)
     ast = json.loads(_pandoc(["-f", "mediawiki", "-t", "json"], content))
     context = {"prefix": namespace_prefix, "page_ids": page_ids or {}, "file_namespace": file_namespace, "title": title}
     ast = walk(ast, lambda key, value, fmt, meta: _action(key, value, context), "gfm", ast.get("meta", {}))
     ast["blocks"] = _protect_blocks(ast["blocks"])
     return _pandoc(["-f", "json", "-t", "gfm", "--wrap=none"], json.dumps(ast))
+
+
+# <gallery>: Pandoc does not know it (it reads the lines as text and broken links), so galleries are
+# rewritten to image links first, one per line. MediaWiki's default gallery image width is 120px.
+GALLERY_WIDTH = 120
+_GALLERY = re.compile(r"<gallery\b([^>]*)>(.*?)</gallery\s*>", re.IGNORECASE | re.DOTALL)
+_GALLERY_WIDTHS = re.compile(r"""\bwidths\s*=\s*["']?(\d+)""", re.IGNORECASE)
+# per-image options of a gallery line that are not the caption
+_GALLERY_OPTION = re.compile(r"^\s*(alt|link|page|class|lang)\s*=", re.IGNORECASE)
+
+
+def _split_outside_links(text):
+    """ 'A.png|[[Main Page|home]] text' -> ['A.png', '[[Main Page|home]] text']: '|' inside [[...]] or {{...}} does not split """
+    parts, current, depth, i = [], "", 0, 0
+    while i < len(text):
+        pair = text[i:i + 2]
+        if pair in ("[[", "{{"):
+            depth += 1
+        elif pair in ("]]", "}}") and depth:
+            depth -= 1
+        elif text[i] == "|" and not depth:
+            parts.append(current)
+            current, i = "", i + 1
+            continue
+        else:
+            current, i = current + text[i], i + 1
+            continue
+        current, i = current + pair, i + 2
+    return parts + [current]
+
+
+def rewrite_galleries(text):
+    """
+    '<gallery widths=200px>\\nDatei:A.png|Caption\\nB.png\\n</gallery>' ->
+    '[[File:A.png|200px|Caption]]\\n[[File:B.png|200px]]' (the File: prefix is optional in a gallery)
+    """
+    def gallery(match):
+        widths = _GALLERY_WIDTHS.search(match.group(1))
+        size = "%spx" % (widths.group(1) if widths else GALLERY_WIDTH)
+        images = []
+        for line in match.group(2).splitlines():
+            parts = _split_outside_links(line.strip())
+            name = parts[0].strip()
+            if not name:
+                continue
+            prefix, sep, rest = name.partition(":")
+            if sep and dokuwiki.namespace_number(name) == FILE_NAMESPACE:
+                name = rest  # also localized, e.g. 'Datei:A.png'
+            captions = [part.strip() for part in parts[1:] if part.strip() and not _GALLERY_OPTION.match(part)]
+            images.append("[[File:%s|%s%s]]" % (name.strip(), size, "|" + captions[-1] if captions else ""))
+        return "\n\n" + "\n".join(images) + "\n\n"
+    return _GALLERY.sub(gallery, text)
 
 
 def _split_prefix(target):

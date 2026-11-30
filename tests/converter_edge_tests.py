@@ -104,6 +104,35 @@ class SpecialPageLinkTest(unittest.TestCase):
                                          "WARNING: Ignoring link to special page Spezial:Letzte Änderungen\n")
 
 
+class GalleryTest(unittest.TestCase):
+    """ <gallery> in the Markdown output: rewritten to image links before Pandoc, which does not know it """
+
+    def tearDown(self):
+        dokuwiki.set_namespaces(None)
+        names.configure_from_dokuwiki(FIXTURE_DOKUWIKI)
+
+    def test_gallery(self):
+        cases = [
+            ("<gallery>\nFile:A.png|cap ''x''\nImage:B.png\n\n</gallery>", "![cap *x*](file:a.png?120) ![B.png](file:b.png?120)"),
+            ('<GALLERY mode="packed" widths=200px heights="150px">\nA.png|alt=Alt|link=Main Page|[[Main Page|home]] page\n</gallery>',
+             "![home page](file:a.png?200)"),
+            ("Before\n<gallery>\nC.png\n</gallery>\nafter", "Before\n\n![C.png](file:c.png?120)\n\nafter"),
+            ("<gallery>\n</gallery>", ""),
+        ]
+        for text, expected in cases:
+            with self.subTest(text=text):
+                self.assertEqual(markdown(text), expected)
+
+    def test_localized_prefix_and_umlauts(self):
+        dokuwiki.set_namespaces(mediawiki_namespaces.NamespaceMap({6: "Datei"}))
+        names.configure_from_dokuwiki(FIXTURE_DOKUWIKI, deaccent=0)
+        self.assertEqual(markdown("<gallery>\nDatei:Bär.png|Unser Bär\nKatze:Mia.png\n</gallery>"),
+                         "{{file:bär.png?120|Unser Bär}} ![Katze:Mia.png](file:katze:mia.png?120)")
+
+    def test_split_outside_links(self):
+        self.assertEqual(mdcontent._split_outside_links("A.png|[[B|c]] {{T|x}}|d]]e"), ["A.png", "[[B|c]] {{T|x}}", "d]]e"])
+
+
 class DokuwikiTableCellTest(unittest.TestCase):
     """ Text formats in cells of tables that are written in DokuWiki syntax """
 
