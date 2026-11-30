@@ -1,0 +1,67 @@
+<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/" version="0.11" xml:lang="en">
+  <!-- Handwritten test dump for special names: a Chinese page and image, a Hungarian title, a category page
+       and a link with an invisible left-to-right mark (&#x200E;) -->
+  <siteinfo>
+    <sitename>Testwiki</sitename>
+    <base>https://wiki.example.org/index.php/Main_Page</base>
+    <generator>MediaWiki 1.39.5</generator>
+    <case>first-letter</case>
+    <namespaces>
+      <namespace key="-2" case="first-letter">Media</namespace>
+      <namespace key="-1" case="first-letter">Special</namespace>
+      <namespace key="0" case="first-letter" />
+      <namespace key="6" case="first-letter">File</namespace>
+      <namespace key="14" case="first-letter">Category</namespace>
+    </namespaces>
+  </siteinfo>
+  <page>
+    <title>Main Page</title>
+    <ns>0</ns>
+    <id>1</id>
+    <revision>
+      <id>10</id>
+      <timestamp>2020-01-01T10:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment>First version</comment>
+      <text xml:space="preserve">Links: [[中文页面]], [[Gyűjtés]], [[Main&#x200E; Page|this page]], [[:Category:Projects|all projects]].
+
+[[Category:Projects]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>中文页面</title>
+    <ns>0</ns>
+    <id>2</id>
+    <revision>
+      <id>20</id>
+      <timestamp>2020-01-02T10:00:00Z</timestamp>
+      <contributor><username>Bob</username><id>3</id></contributor>
+      <comment>新页面</comment>
+      <text xml:space="preserve">A page with a Chinese title. [[File:图片.png|100px|picture]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Gyűjtés</title>
+    <ns>0</ns>
+    <id>3</id>
+    <revision>
+      <id>30</id>
+      <timestamp>2020-01-03T10:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment>Hungarian title</comment>
+      <text xml:space="preserve">A page whose title has the Hungarian letter ű.</text>
+    </revision>
+  </page>
+  <page>
+    <title>Category:Projects</title>
+    <ns>14</ns>
+    <id>4</id>
+    <revision>
+      <id>40</id>
+      <timestamp>2020-01-04T10:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment>Category description</comment>
+      <text xml:space="preserve">All our projects. Back to the [[Main Page]].</text>
+    </revision>
+  </page>
+</mediawiki>

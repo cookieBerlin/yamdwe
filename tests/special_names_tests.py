@@ -3,15 +3,18 @@
 Exports with special names, from open issues of the original yamdwe (github.com/projectgus/yamdwe):
 
 * #38: invisible text direction marks (U+200E ...) in link targets, which MediaWiki removes
+* #49: Chinese page and image names
 
 Run with:  .venv/bin/python -m unittest tests.special_names_tests
 """
-import contextlib, io, os, unittest
+import contextlib, hashlib, io, os, shutil, sys, tempfile, unittest
+from unittest import mock
 
-import dokuwiki, mdcontent, names, wikicontent
+import dokuwiki, mdcontent, names, wikicontent, yamdwe
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURE_DOKUWIKI = os.path.join(HERE, "fixtures", "dokuwiki")
+DUMP = os.path.join(HERE, "fixtures", "mediawiki_dump_names.xml")
 
 
 class DirectionMarksTest(unittest.TestCase):
@@ -34,6 +37,61 @@ class DirectionMarksTest(unittest.TestCase):
 
     def test_text_keeps_the_marks(self):
         self.assertEqual(mdcontent.convert_pagecontent("test", "a‎b", "", {}).strip(), "a‎b")
+
+
+class SpecialNamesExportTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(dir=HERE, prefix=".test-")
+        self.tmp = self._tmp.name
+        self.root = os.path.join(self.tmp, "dokuwiki")
+        os.makedirs(os.path.join(self.root, "data"))
+        os.makedirs(os.path.join(self.root, "conf"))
+        shutil.copytree(os.path.join(FIXTURE_DOKUWIKI, "inc"), os.path.join(self.root, "inc"))
+
+    def tearDown(self):
+        self._tmp.cleanup()
+        names.configure_from_dokuwiki(FIXTURE_DOKUWIKI)
+        dokuwiki.set_namespaces(None)
+
+    def export(self, *options, stdout=None):
+        argv = ["yamdwe.py", "--namespace", "intern", *options, DUMP, self.root]
+        out = stdout or io.StringIO()
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(sys, "stdout", out):
+            yamdwe.main()
+        return out
+
+    def read(self, *path):
+        with open(os.path.join(self.root, "data", *path), encoding="utf-8") as f:
+            return f.read()
+
+    def make_images(self):
+        """ MediaWiki's images/ directory with the Chinese file name in its md5 hashed directory """
+        name = "图片.png"
+        digest = hashlib.md5(name.encode("utf-8")).hexdigest()
+        path = os.path.join(self.tmp, "images", digest[0], digest[:2], name)
+        os.makedirs(os.path.dirname(path))
+        with open(path, "wb") as f:
+            f.write(b"PNG")
+        return os.path.join(self.tmp, "images")
+
+    def test_markdown(self):
+        self.export("--format", "markdown", "--images_dir", self.make_images())
+        self.assertEqual(self.read("pages", "intern", "start.txt"),
+                         "Links: [[intern:中文页面|中文页面]], [[intern:gyűjtes|Gyűjtés]], [this page](intern:start), "
+                         "[all projects](intern:category:projects).\n")
+        # file names are URL encoded like Dokuwiki does it (fnencode = url)
+        self.assertEqual(self.read("pages", "intern", "%E4%B8%AD%E6%96%87%E9%A1%B5%E9%9D%A2.txt"),
+                         "A page with a Chinese title. {{intern:file:图片.png?100|picture}}\n")
+        self.assertIn("\t::1\tC\tintern:中文页面\tbob\t新页面\t",
+                      self.read("meta", "intern", "%E4%B8%AD%E6%96%87%E9%A1%B5%E9%9D%A2.changes"))
+        with open(os.path.join(self.root, "data", "media", "intern", "file", "%E5%9B%BE%E7%89%87.png"), "rb") as f:
+            self.assertEqual(f.read(), b"PNG")
+
+    def test_dokuwiki_syntax(self):
+        self.export()
+        self.assertEqual(self.read("pages", "intern", "start.txt").rstrip("\n"),  # the category link leaves empty lines
+                         "Links: [[intern:中文页面]], [[intern:gyűjtes]], [[intern:start|this page]], "
+                         "[[intern:category:projects|all projects]].")
 
 
 if __name__ == "__main__":
