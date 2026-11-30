@@ -124,7 +124,7 @@ Then run yamdwe with the dump file (`.xml`, `.xml.gz` or `.xml.bz2`):
 
     yamdwe.py dump.xml DOKUWIKI_ROOT_PATH
 
-Like the API export, only the main namespace (0) is imported by default; `--dump_namespaces 0,2,4` imports more MediaWiki namespaces. The main page title is taken from the dump's `<siteinfo><base>` URL. The dump contains no image files, so images are exported with `--images_dir` (see below) or `--partial_images`. Revisions hidden in MediaWiki are handled like with the API (see "Changes to the imported history").
+Like the API export, only the main namespace (0) is imported by default; `--dump_namespaces 0,2,4` imports more MediaWiki namespaces. Category pages (the text on them) are in namespace 14: `--dump_namespaces 0,14` imports them as `category:<name>` (localized, e.g. `kategorie:<name>`), and links like `[[:Category:Projects]]` point to them; the category tags on pages are dropped. The main page title is taken from the dump's `<siteinfo><base>` URL. The dump contains no image files, so images are exported with `--images_dir` (see below) or `--partial_images`. Revisions hidden in MediaWiki are handled like with the API (see "Changes to the imported history").
 
 #### Images from MediaWiki's images/ directory
 
