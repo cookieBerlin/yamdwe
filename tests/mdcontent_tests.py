@@ -12,6 +12,7 @@ import contextlib, io, os, shutil, sys, tempfile, unittest
 from unittest import mock
 
 import dokuwiki, mdcontent, names
+from pandocfilters import RawInline, Str
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURE_DOKUWIKI = os.path.join(HERE, "fixtures", "dokuwiki")
@@ -118,6 +119,44 @@ class NonAsciiIdTest(unittest.TestCase):
         self.assertEqual(out.strip(), "```dokuwiki\n^ A ^ B ^\n| [[:über_uns|Über uns]] | x |\n```")
         out = convert_cm("{|\n| colspan=2 | [[Datei:Bär.png|10px]] [[Über uns|ü]]\n|}".replace("Datei", "File"))
         self.assertEqual(out.strip(), "```dokuwiki\n| {{file:bär.png?10|Bär.png}} [[:über_uns|ü]] ||\n```")
+
+
+class CoreLinkTest(unittest.TestCase):
+    """ core: DokuWiki's own Markdown reads link and image targets as they are, labels and alt texts as plain text """
+
+    def setUp(self):
+        names.configure_from_dokuwiki(FIXTURE_DOKUWIKI, deaccent=0)
+
+    def tearDown(self):
+        names.configure_from_dokuwiki(FIXTURE_DOKUWIKI)
+
+    def test_non_ascii_ids_stay_markdown(self):
+        self.assertEqual(convert("[[Über uns#Geschichte|Wir]] [[#Über|oben]]", "intern:").strip(),
+                         "[Wir](intern:über_uns#Geschichte) [oben](#Über)")
+        self.assertEqual(convert("[[File:Bär.png|100px|Ein Bär]] [[Media:Plan Ä.pdf]]", "intern:").strip(),
+                         "![Ein Bär](intern:file:bär.png?100) ![Plan Ä.pdf](intern:file:plan_ä.pdf?linkonly)")
+
+    def test_labels_are_plain_text(self):
+        # markup in a label would be shown literally; Pandoc's escapes are removed by DokuWiki
+        self.assertEqual(convert("[[Page|'''Wir''' a__b <code>c</code> *x*]]").strip(), r"[Wir a\_\_b c \*x\*](:page)")
+        self.assertEqual(convert("[https://example.org ''ext'' *x*]").strip(), r"[ext \*x\*](https://example.org)")
+
+    def test_alt_text_is_raw(self):
+        # DokuWiki's own Markdown takes the alt text literally: no escapes, no brackets, no '|' (GFM table cells)
+        self.assertEqual(convert("[[File:A.png|20px|a_b *c* [d] e|f]]").strip(), "![a_b *c* (d) e/f](file:a.png?20)")
+        self.assertEqual(convert("{|\n! A\n|-\n| [[File:A.png|20px|x|y]]\n|}").splitlines()[2], "| ![x/y](file:a.png?20) |")
+
+    def test_image_as_link_label(self):
+        link = {"t": "Link", "c": [["", [], []], [{"t": "Image", "c": [["", [], []], [Str("a")], ["file:a.png", ""]]}], [":page", ""]]}
+        self.assertEqual(mdcontent._protect_inlines([link], core=True)[0]["c"][1], [RawInline("markdown", "![a](file:a.png)")])
+        empty = {"t": "Link", "c": [["", [], []], [], [":page", ""]]}
+        self.assertEqual(mdcontent._protect_inlines([empty], core=True)[0], empty)
+
+    def test_parentheses_in_external_urls(self):
+        # DokuWiki's own Markdown ends the target at the first ')'; an autolink <url> works
+        self.assertEqual(convert("[https://en.wikipedia.org/wiki/Foo_(bar) Foo]").strip(), "[Foo](https://en.wikipedia.org/wiki/Foo_%28bar%29)")
+        self.assertEqual(convert("https://en.wikipedia.org/wiki/Foo_(bar) x").strip(), "<https://en.wikipedia.org/wiki/Foo_(bar)> x")
+        self.assertEqual(convert_cm("[https://en.wikipedia.org/wiki/Foo_(bar) Foo]").strip(), "[Foo](https://en.wikipedia.org/wiki/Foo_(bar))")
 
 
 class ImageTest(unittest.TestCase):

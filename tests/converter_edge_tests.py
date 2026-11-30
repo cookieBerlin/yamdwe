@@ -129,8 +129,9 @@ class GalleryTest(unittest.TestCase):
     def test_localized_prefix_and_umlauts(self):
         dokuwiki.set_namespaces(mediawiki_namespaces.NamespaceMap({6: "Datei"}))
         names.configure_from_dokuwiki(FIXTURE_DOKUWIKI, deaccent=0)
-        self.assertEqual(markdown("<gallery>\nDatei:Bär.png|Unser Bär\nKatze:Mia.png\n</gallery>"),
-                         "{{file:bär.png?120|Unser Bär}} ![Katze:Mia.png](file:katze:mia.png?120)")
+        source = "<gallery>\nDatei:Bär.png|Unser Bär\nKatze:Mia.png\n</gallery>"
+        self.assertEqual(markdown(source), "![Unser Bär](file:bär.png?120) ![Katze:Mia.png](file:katze:mia.png?120)")
+        self.assertEqual(markdown(source, "commonmark"), "{{file:bär.png?120|Unser Bär}} ![Katze:Mia.png](file:katze:mia.png?120)")
 
     def test_split_outside_links(self):
         self.assertEqual(mdcontent._split_outside_links("A.png|[[B|c]] {{T|x}}|d]]e"), ["A.png", "[[B|c]] {{T|x}}", "d]]e"])

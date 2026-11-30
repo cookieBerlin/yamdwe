@@ -202,8 +202,9 @@ def _plain_attr():
 # With deaccent = 0 DokuWiki ids keep non-ASCII characters (intern:über_uns). The commonmark plugin
 # URL-encodes the target of a Markdown link or image (intern:%C3%BCber_uns) and DokuWiki's cleanID
 # then turns '%' into '_' (intern:c3_bcber_uns), so such links and images point to a missing page.
-# They are written in DokuWiki syntax instead ([[id|label]], {{id|alt}}), which the plugin passes
-# through unchanged. ASCII ids stay Markdown.
+# For commonmark they are written in DokuWiki syntax instead ([[id|label]], {{id|alt}}), which the
+# plugin passes through unchanged. ASCII ids stay Markdown. DokuWiki's own Markdown (core) reads
+# the ids as they are, so there all links and images are Markdown.
 
 
 def _is_ascii(text):
@@ -215,15 +216,15 @@ def _dw_title(inlines):
     return stringify(inlines).replace("|", "/").replace("]]", "] ]").replace("}}", "} }")
 
 
-def _link(inlines, target):
-    if _is_ascii(target):
+def _link(inlines, target, core=False):
+    if core or _is_ascii(target):
         return Link(_plain_attr(), inlines, [target, ""])
     title = _dw_title(inlines)
     return RawInline("markdown", "[[%s|%s]]" % (target, title) if title else "[[%s]]" % target)
 
 
-def _image(alt, target):
-    if _is_ascii(target):
+def _image(alt, target, core=False):
+    if core or _is_ascii(target):
         # the alt text becomes the DokuWiki media title, which DokuWiki does not parse: plain text
         title = _dw_title(alt)
         return Image(_plain_attr(), [Str(title)] if title else [], [target, ""])
@@ -247,6 +248,9 @@ def _action(key, value, context):
     if key == "Link":
         attr, inlines, (url, title) = value
         if "wikilink" not in attr[1]:
+            if context["core"] and ("(" in url or ")" in url) and _text(inlines) != url:
+                # DokuWiki's own Markdown ends the link target at the first ')' (an autolink <url> is fine)
+                return Link(attr, inlines, [url.replace("(", "%28").replace(")", "%29"), title])
             return None  # external link, keep
         prefix, rest = _split_prefix(url.replace("_", " "))
         if prefix == CATEGORY_PREFIX and not url.startswith(":"):
@@ -255,12 +259,12 @@ def _action(key, value, context):
             # [[Media:Plan.pdf]] or [[:File:Logo.png]]: a link to the file, not an embedded image.
             # Without a label Pandoc uses the link target as text; show the file name instead.
             label = inlines if inlines and _text(inlines) != url.replace("_", " ") else [Str(rest)]
-            return _image(label, media_id(rest, context) + "?linkonly")
+            return _image(label, media_id(rest, context) + "?linkonly", context["core"])
         if dokuwiki.namespace_number(url.replace("_", " ")) == SPECIAL_NAMESPACE:
             # special pages do not exist in DokuWiki: keep the label as plain text
             print("WARNING: Ignoring link to special page " + url.replace("_", " ").lstrip(":"))
             return inlines
-        return _link(inlines, page_link(url, context))
+        return _link(inlines, page_link(url, context), context["core"])
     if key == "Image":
         attr, inlines, (url, title) = value
         prefix, rest = _split_prefix(url)
@@ -273,7 +277,7 @@ def _action(key, value, context):
         elif width:
             size = "?%s" % width
         alt = inlines or ([Str(title)] if title else [])
-        return _image(alt, media_id(name, context) + size)
+        return _image(alt, media_id(name, context) + size, context["core"])
     if key == "Figure":
         # [attr, caption, blocks]: keep only the blocks (the image); pandocfilters walks the replacement
         return value[2]
@@ -332,6 +336,12 @@ def _needs_protection(text, at_line_start, core=False):
                 or (core and text.endswith("\\")))
 
 
+def _core_image(alt, target):
+    """ core: DokuWiki's own Markdown takes the alt text of ![alt](id) literally (no escapes, no brackets) """
+    alt = " ".join(_dw_title(alt).replace("[", "(").replace("]", ")").split())
+    return RawInline("markdown", "![%s](%s)" % (alt, target))
+
+
 def _heading(level, inlines):
     """ core: a raw Markdown heading; DokuWiki shows the text as it is (a closing ' #' keeps a trailing '#') """
     inlines = walk(inlines, lambda key, value, fmt, meta: [] if key in ("Note", "RawInline") else None, "", {})
@@ -346,6 +356,16 @@ def _protect_inlines(inlines, at_line_start=False, core=False):
         if t == "Str":
             if _needs_protection(c, at_line_start and not out, core):
                 node = RawInline("markdown", protect_text(c, core))
+        elif t == "Image" and core:
+            node = _core_image(c[1], c[2][0])
+        elif t == "Link" and core:
+            # DokuWiki's own Markdown shows link labels as plain text; one image as label is a linked image
+            label = c[1]
+            if len(label) == 1 and label[0].get("t") == "Image":
+                label = [_core_image(label[0]["c"][1], label[0]["c"][2][0])]
+            elif label:
+                label = [Str(stringify(label))]
+            node = {"t": t, "c": [c[0], label, c[2]]}
         elif t in ("Link", "Image"):
             # no %% in link labels (it would show up literally); inline code in labels is mangled by the plugin
             label = [Str(x["c"][1]) if x.get("t") == "Code" else x for x in c[1]]

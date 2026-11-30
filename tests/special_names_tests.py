@@ -79,11 +79,11 @@ class SpecialNamesExportTest(unittest.TestCase):
     def test_markdown(self):
         self.export("--format", "markdown", "--images_dir", self.make_images())
         self.assertEqual(self.read("pages", "intern", "start.txt"),
-                         "Links: [[intern:中文页面|中文页面]], [[intern:gyűjtes|Gyűjtés]], [this page](intern:start), "
+                         "Links: [中文页面](intern:中文页面), [Gyűjtés](intern:gyűjtes), [this page](intern:start), "
                          "[all projects](intern:category:projects).\n")
         # file names are URL encoded like Dokuwiki does it (fnencode = url)
         self.assertEqual(self.read("pages", "intern", "%E4%B8%AD%E6%96%87%E9%A1%B5%E9%9D%A2.txt"),
-                         "A page with a Chinese title. {{intern:file:图片.png?100|picture}}\n")
+                         "A page with a Chinese title. ![picture](intern:file:图片.png?100)\n")
         self.assertIn("\t::1\tC\tintern:中文页面\tbob\t新页面\t",
                       self.read("meta", "intern", "%E4%B8%AD%E6%96%87%E9%A1%B5%E9%9D%A2.changes"))
         with open(os.path.join(self.root, "data", "media", "intern", "file", "%E5%9B%BE%E7%89%87.png"), "rb") as f:
@@ -91,6 +91,15 @@ class SpecialNamesExportTest(unittest.TestCase):
         # #36: the category page is exported, and links to it work
         self.assertEqual(self.read("pages", "intern", "category", "projects.txt"),
                          "All our projects. Back to the [Main Page](intern:start).\n")
+
+    def test_markdown_commonmark(self):
+        # the commonmark plugin URL-encodes Markdown link targets: non-ASCII ids in DokuWiki syntax
+        self.export("--format", "markdown", "--markdown_flavor", "commonmark", "--images_dir", self.make_images())
+        self.assertEqual(self.read("pages", "intern", "start.txt"),
+                         "Links: [[intern:中文页面|中文页面]], [[intern:gyűjtes|Gyűjtés]], [this page](intern:start), "
+                         "[all projects](intern:category:projects).\n")
+        self.assertEqual(self.read("pages", "intern", "%E4%B8%AD%E6%96%87%E9%A1%B5%E9%9D%A2.txt"),
+                         "A page with a Chinese title. {{intern:file:图片.png?100|picture}}\n")
 
     def test_dokuwiki_syntax(self):
         self.export()
