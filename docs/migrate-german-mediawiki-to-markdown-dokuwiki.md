@@ -45,6 +45,7 @@ Only one archive moves from the source host to the target host. The paths `/var/
 2. Prepare DokuWiki **before** the import, because yamdwe reads the settings from the target's `conf/` directory:
 
    * Install the commonmark plugin with the extension manager. The release archive includes its PHP dependencies (`vendor/`).
+   * Install the [pageredirect plugin](https://www.dokuwiki.org/plugin:pageredirect) with the extension manager, for the redirect pages (`#WEITERLEITUNG`).
    * In the configuration manager:
      * Turn on the commonmark setting `force_commonmark`, so all pages are read as Markdown. If it stays off, add `--markdown_marker` to the import command below.
      * Set "How to clean pagenames" (`deaccent`) to **off** (`$conf['deaccent'] = 0;` in `conf/local.php`) to keep umlauts in page names. Changing it after the import breaks the links, because DokuWiki then looks for the pages under other names. See [Page names](../README.md#page-names).
@@ -82,6 +83,7 @@ Only one archive moves from the source host to the target host. The paths `/var/
    * German link prefixes like `[[Datei:...]]`, `[[Medium:...]]` and `[[Kategorie:...]]` are recognized automatically (see [Wikis in other languages](../README.md#wikis-in-other-languages)). The dump does not contain the alias `Bild` for `Datei`, so `--link_mapping Bild=File` adds it.
    * `Über uns` becomes `intern:über_uns`. DokuWiki stores it URL-encoded as `data/pages/intern/%C3%BCber_uns.txt`; links to it are written in DokuWiki syntax (`[[intern:über_uns|Über uns]]`, see [Markdown output](../README.md#markdown-output)).
    * The main page (`Hauptseite`) becomes `intern:start`, and links to it are rewritten.
+   * Redirect pages (`#WEITERLEITUNG [[Über uns]]`) become `#redirect intern:über_uns` for the pageredirect plugin (see [Redirects](../README.md#redirects)).
    * Images go to `intern:file:`, with all their versions.
 
    Import into a target without existing `intern:` pages: pages with the same name are overwritten. The import can be repeated (e.g. with a newer dump); it rewrites the imported pages and their history, so edits made in DokuWiki since the last run are lost.
@@ -96,6 +98,6 @@ Only one archive moves from the source host to the target host. The paths `/var/
 
          php /var/www/dokuwiki/bin/indexer.php -c
 
-   * Check a few pages: the history of a page with several revisions, an image with old versions, a page with umlauts in its name, and that `intern:` is hidden when you are logged out.
+   * Check a few pages: the history of a page with several revisions, an image with old versions, a page with umlauts in its name, a redirect page, and that `intern:` is hidden when you are logged out.
    * Create the accounts of the `member` users (user manager); they are not migrated.
    * Later, single pages can be made public by moving them out of `intern:` with the [move plugin](https://www.dokuwiki.org/plugin:move), which keeps their history.
