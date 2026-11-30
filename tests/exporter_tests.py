@@ -389,6 +389,19 @@ class Pmw2dwTest(unittest.TestCase):
         args.link_mappings = link_mappings or {}
         return pmw2dw.pmw2dw_converter(args)
 
+    def test_tables_with_templates_are_kept(self):
+        # '|}' inside a template is no table end, so the MediaWiki table is kept (only bold/italic rewritten)
+        conv = self.converter()
+        cases = [
+            ("{|\n| a {{X|a|}}\n|}", "{|\n| a {{X|a|}}\n|}"),
+            ("Text with {{X|b|}} and\n{|\n| ''cell'' '''bold'''\n|}", "Text with {{X|b|}} and\n{|\n| //cell// **bold**\n|}"),
+        ]
+        for text, expected in cases:
+            with self.subTest(text=text), contextlib.redirect_stdout(io.StringIO()) as out:
+                content = conv.pre_process(text, "t")
+                self.assertEqual(conv.post_process(content), expected)
+            self.assertEqual(out.getvalue(), "")
+
     def test_several_links_on_one_line(self):
         conv = self.converter({"Datei": "File", "Kategorie": "Category"})
         self.assertEqual(conv.replace_links("[[Datei:a.png]] and [[Datei:b.png|Picture]] [[Kategorie:X]]"),
@@ -422,8 +435,18 @@ class Pmw2dwTest(unittest.TestCase):
             self.assertEqual(pmw2dw.find_nested_blocks("{|", "|}", "{| a", "t"), [])
             self.assertEqual(pmw2dw.find_nested_blocks("{|", "|}", "|} a {|", "t"), [])
         self.assertIn("cannot be same", out.getvalue())
-        self.assertIn("Mismatch in block start and end amount", out.getvalue())
-        self.assertIn("Block closed without one being open", out.getvalue())
+        self.assertIn("WARNING: MediaWiki tables of 't' are not kept: 1 times '{|' but 0 times '|}'", out.getvalue())
+        self.assertIn("WARNING: MediaWiki tables of 't' are not kept: '|}' before its '{|'", out.getvalue())
+
+    def test_find_tables_at_line_start(self):
+        import pmw2dw
+        text = "a {{X|a|}}\n{|\n| b {{Y|c|}}\n|-\n|\n  {|\n  | nested\n  |}\n|}\n:{| indented\n|}"
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(pmw2dw.find_nested_blocks("{|", "|}", text, "t", line_start=True),
+                             [(text.index("{|"), text.index("|}\n:") + 2), (text.index(":{|") + 1, len(text))])
+            # '|}' at the start of a line outside of a table still does not match
+            self.assertEqual(pmw2dw.find_nested_blocks("{|", "|}", "{|\n| x\n|}\n|} text", "t", line_start=True), [])
+        self.assertEqual(out.getvalue(), "WARNING: MediaWiki tables of 't' are not kept: 1 times '{|' but 2 times '|}'\n")
 
 class InvalidateCacheTest(TempDirTestCase):
     def test_touches_local_php(self):

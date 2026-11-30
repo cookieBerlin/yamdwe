@@ -53,7 +53,9 @@ class pmw2dw_converter():
 	def separate_tables(self, content: str) -> str:
 		if not self.args.keep_tables:
 			return content
-		slice_locs = find_nested_blocks('{|', '|}', content, self.case_id)
+		# like MediaWiki, '{|' and '|}' only start and end a table at the start of a line, so '|}' in
+		# templates like {{X|a|}} does not count
+		slice_locs = find_nested_blocks('{|', '|}', content, self.case_id, line_start=True)
 		not_tables: list[str] = []
 		self.table_contents = []
 		prev_end: int = 0
@@ -131,7 +133,9 @@ class pmw2dw_converter():
 
 # A function to find top-level blocks from text,
 # with possible inner nested blocks left within the top-level ones.
-def find_nested_blocks(start: str, end: str, text: str, identifier: str) -> list[int]:
+# line_start: only count start strings at the start of a line (after spaces, tabs or ':' indentation)
+# and end strings at the start of a line (after spaces or tabs), like MediaWiki's table syntax.
+def find_nested_blocks(start: str, end: str, text: str, identifier: str, line_start: bool = False) -> list[int]:
 	if start == end:
 		# Could raise some Exception at these, being lazy for now.
 		print(f"Block start and end cannot be same! ({identifier})")
@@ -139,16 +143,18 @@ def find_nested_blocks(start: str, end: str, text: str, identifier: str) -> list
 	
 	# Function for finding all locations of substrings.
 	# Does not find overlapping strings.
-	def find_all(pattern: str):
+	def find_all(pattern: str, allowed_before: str):
 		ind: int = text.find(pattern)
 		while ind != -1:
-			yield ind
+			before: str = text[text.rfind("\n", 0, ind) + 1:ind]
+			if not line_start or before.strip(allowed_before) == "":
+				yield ind
 			ind = text.find(pattern, ind+len(pattern))
 	
-	starts: list[int] = list(find_all(start))
-	ends: list[int] = list(find_all(end))
+	starts: list[int] = list(find_all(start, " \t:"))
+	ends: list[int] = list(find_all(end, " \t"))
 	if len(starts) != len(ends):
-		print(f"Mismatch in block start and end amount! ({identifier})")
+		print(f"WARNING: MediaWiki tables of '{identifier}' are not kept: {len(starts)} times '{start}' but {len(ends)} times '{end}'")
 		return []
 	elif not starts:
 		return []
@@ -171,7 +177,7 @@ def find_nested_blocks(start: str, end: str, text: str, identifier: str) -> list
 		else:  # start_loc > end_loc: the start and end strings differ, so they never begin at the same place
 			depth_count -= 1
 			if depth_count < 0:
-				print(f"Block closed without one being open, Error! ({identifier})")
+				print(f"WARNING: MediaWiki tables of '{identifier}' are not kept: '{end}' before its '{start}'")
 				return []
 			elif depth_count == 0:
 				results.append( (outermost_start, end_loc + len(end)) )
