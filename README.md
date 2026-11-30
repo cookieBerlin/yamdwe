@@ -45,6 +45,7 @@ Mediawiki install to a Dokuwiki install.
 * Can optionally export user accounts to the default dokuiwiki "basicauth" format (see below.)
 * Parses MediaWiki syntax using the [mwlib library](http://mwlib.readthedocs.org/en/latest/index.html) (as used by Wikipedia), so can convert most pages very cleanly - minimal manual cleanup.
 * Syntax support includes: tables, image embeds, code blocks.
+* Can write the pages as Markdown, for Dokuwiki's own Markdown support (`md+dw`) or the commonmark plugin (see [Markdown output](#markdown-output)).
 * Redirect pages become redirects for the Dokuwiki [pageredirect plugin](https://www.dokuwiki.org/plugin:pageredirect) (see [Redirects](#redirects)).
 * Uses the MediaWiki API to export pages and images, so a MediaWiki install can be exported remotely and without admin privileges (NB: Yamdwe does hit the API quite hard, so please do not export other people's wikis for fun. Or, at minimum, please read their Terms of Service first and comply by them.)
 * Supports logging in to Mediawiki to export, and also HTTP Basic Auth.
@@ -167,21 +168,41 @@ Names that the terminal cannot show (e.g. `Gyűjtés` with an ISO-8859-1 locale)
 
 #### Markdown output
 
-By default the pages are written in Dokuwiki syntax. With `--format markdown` every revision is written as Markdown for the Dokuwiki [commonmark plugin](https://github.com/clockoon/dokuwiki-plugin-commonmark):
+By default the pages are written in Dokuwiki syntax. With `--format markdown` every revision is written as Markdown:
 
     yamdwe.py --format markdown --namespace intern dump.xml DOKUWIKI_ROOT_PATH
 
+`--markdown_flavor` chooses how the target reads Markdown:
+
+* `core` (default): Dokuwiki's own Markdown support (release 2026-07-14 "Mort" and newer), no plugin needed. Set "Wiki syntax flavor" (`$conf['syntax']`) to **`md+dw`** (Markdown preferred, Dokuwiki syntax also allowed); yamdwe needs the Dokuwiki syntax for complex tables and footnotes.
+* `commonmark`: the Dokuwiki [commonmark plugin](https://github.com/clockoon/dokuwiki-plugin-commonmark). If the plugin's `force_commonmark` setting is off, add `--markdown_marker`: every revision then starts with `<!DOCTYPE markdown>`.
+
+The markdowku and mdpage plugins are **not supported**: markdowku crashes on current Dokuwiki releases, mdpage is abandoned.
+
+Both flavors:
+
 * Pandoc converts the MediaWiki text, yamdwe rewrites wiki links and images to Dokuwiki ids (`[text](intern:page)`, `![alt](intern:file:logo.png?100)`), cleaned with the same rules as the page names. Page ids without a namespace are written as absolute ids (`:page`), because Dokuwiki resolves ids without `:` relative to the current namespace.
-* Links and images whose id or anchor contains non-ASCII characters (page names with `deaccent = 0`, e.g. `intern:über_uns`, or anchors like `#Über`) are written in Dokuwiki syntax instead: `[[intern:über_uns|Über uns]]`, `{{intern:file:bär.png?100|Bär}}`. The commonmark plugin URL-encodes the target of a Markdown link (`intern:%C3%BCber_uns`) and Dokuwiki then turns the `%` into `_`, so the Markdown link would point to a missing page. Tables containing such a link are written in Dokuwiki table syntax (see below), because the `|` would end a Markdown table cell.
-* `[[Media:...]]` and `[[:File:...]]` become media links (`?linkonly`), categories are dropped, `<references />` is removed (footnotes are written as Markdown footnotes).
-* If the plugin's `force_commonmark` setting is off, add `--markdown_marker`: every revision then starts with `<!DOCTYPE markdown>`.
-* The commonmark plugin converts Markdown to Dokuwiki syntax and lets Dokuwiki render it, so text that looks like Dokuwiki markup (`__x__`, `[[x]]`, `a//b`, `|`, `^` …) would be interpreted. yamdwe wraps such text in `%%…%%` (or `<nowiki>` if it contains `%%`), keeps headings and link labels unwrapped, writes all code blocks fenced (indented ones would be parsed as Dokuwiki syntax), turns `<s>`/`<strike>` into `<del>`, keeps `<sub>`, `<sup>`, `<del>`, drops other HTML tags (their text stays) and writes definition lists as a bold term followed by the definition. Dokuwiki's typography (e.g. `->` becomes an arrow) and smileys still apply.
-* Simple tables (one header row, no merged cells, one line of text per cell) become Markdown tables. All other tables (merged cells, no header row, lists or several paragraphs in a cell) are written in Dokuwiki table syntax inside a ```` ```dokuwiki ```` block, which the plugin passes to Dokuwiki unchanged: `colspan` as empty following cells (`| wide ||`), `rowspan` as `:::`, lists in cells as lines with forced line breaks, the caption as a paragraph above the table. Header cells inside body rows (`! x` after the first row) become normal cells, because Pandoc does not keep them.
-* Dokuwiki merges directly following lists (the nesting of the second one gets lost), so yamdwe puts an empty `<nowiki></nowiki>` between them, which renders nothing.
+* `[[Media:...]]` and `[[:File:...]]` become media links (`?linkonly`), categories are dropped, `<references />` is removed (the footnotes are written where they are, see below).
+* All code blocks are fenced, `<s>`/`<strike>` become `<del>`, `<sub>`, `<sup>`, `<del>` are kept, other HTML tags are dropped (their text stays), definition lists become a bold term followed by the definition. Dokuwiki's typography (e.g. `->` becomes an arrow) and smileys still apply.
+* Simple tables (one header row, no merged cells, one line of text per cell) become Markdown tables. All other tables (merged cells, no header row, lists or several paragraphs in a cell) are written in Dokuwiki table syntax: `colspan` as empty following cells (`| wide ||`), `rowspan` as `:::`, lists in cells as lines with forced line breaks, the caption as a paragraph above the table. Header cells inside body rows (`! x` after the first row) become normal cells, because Pandoc does not keep them.
 * Template replacements and `--link_mapping` work as in the Dokuwiki output; the other Dokuwiki specific rewrites (kept tables, `**`/`//`, `<BR>`) are not used.
 * yamdwe uses the Pandoc binary bundled with `pypandoc_binary`, not a system Pandoc, so the result does not depend on the installed Pandoc version (3.1 or newer is required).
 
-The markdowku and mdpage plugins are **not supported**: markdowku crashes on current Dokuwiki releases, mdpage is abandoned.
+`core` (Dokuwiki reads Markdown and, with `md+dw`, Dokuwiki syntax at the same time):
+
+* Text that looks like Dokuwiki markup (`__x__`, `[[x]]`, `a//b`, `''x''`, `|`, `^` at the start of a line …) is kept literal with Markdown backslash escapes (`\_\_x\_\_`). Text ending with a backslash is wrapped in `%%…%%` instead, because a backslash pair before a space is a Dokuwiki line break.
+* Headings are written as plain text (Dokuwiki shows heading text as it is, without markup); footnotes in headings are dropped.
+* Footnotes (`<ref>`) become Dokuwiki footnotes `((…))` in place; Dokuwiki's Markdown has no `[^1]` footnotes. A table with a footnote is written in Dokuwiki table syntax.
+* Complex tables are written in Dokuwiki table syntax directly.
+* Link labels and image alt texts are plain text; `(` and `)` in external link targets are written as `%28`/`%29`, because Dokuwiki ends the target at the first `)`.
+* Nested lists under a numbered item get one level too many in their CSS class (`level3` instead of `level2`); the nesting itself is right, Dokuwiki's styles do not use the class.
+
+`commonmark` (the plugin converts Markdown to Dokuwiki syntax and lets Dokuwiki render it):
+
+* Text that looks like Dokuwiki markup is wrapped in `%%…%%` (or `<nowiki>` if it contains `%%`) with Markdown escapes inside; headings and link labels are left alone.
+* Footnotes are Markdown footnotes (`[^1]`), complex tables go into a ```` ```dokuwiki ```` block, which the plugin passes to Dokuwiki unchanged.
+* Links and images whose id or anchor contains non-ASCII characters (page names with `deaccent = 0`, e.g. `intern:über_uns`, or anchors like `#Über`) are written in Dokuwiki syntax: `[[intern:über_uns|Über uns]]`, `{{intern:file:bär.png?100|Bär}}`. The plugin URL-encodes the target of a Markdown link (`intern:%C3%BCber_uns`) and Dokuwiki then turns the `%` into `_`, so the Markdown link would point to a missing page. Tables containing such a link are written in Dokuwiki table syntax, because the `|` would end a Markdown table cell.
+* Dokuwiki merges directly following lists (the nesting of the second one gets lost), so yamdwe puts an empty `<nowiki></nowiki>` between them, which renders nothing.
 
 #### Template replacements
 
@@ -236,10 +257,10 @@ The MediaWiki main page becomes the start page of the target namespace, e.g. `st
 
 #### Redirects
 
-MediaWiki redirect pages (`#REDIRECT [[Target]]`) are written for the Dokuwiki [pageredirect plugin](https://www.dokuwiki.org/plugin:pageredirect), which has to be installed in the target wiki. Every revision is checked on its own, so a page that became a redirect keeps its older content in the history:
+MediaWiki redirect pages (`#REDIRECT [[Target]]`) are written for the Dokuwiki [pageredirect plugin](https://www.dokuwiki.org/plugin:pageredirect), which has to be installed in the target wiki (without it, use `--redirects link`). Every revision is checked on its own, so a page that became a redirect keeps its older content in the history:
 
 * Dokuwiki syntax: `~~REDIRECT>intern:target~~`
-* Markdown: `#redirect intern:target` (the plugin's other form, because `~~...~~` is strikethrough in Markdown)
+* Markdown: `#redirect intern:target` (the plugin's other form, because `~~...~~` is strikethrough in Markdown; checked with both Markdown flavors)
 
 The target id is absolute (the plugin resolves ids without `:` relative to the current namespace), with the `--namespace` prefix and the main page mapping like links. An anchor (`[[Target#Section]]`) is lowercased like Dokuwiki's heading ids. The plugin only redirects to pages: redirects to files and special pages are written as a link instead, with a warning.
 
@@ -330,7 +351,7 @@ submitting an even better bug report? Are you comfortable using git &
 github?
 
 * Fork the yamdwe repository on github.
-* Add a test case directory under `tests/dokuwiki_cases/` (or `tests/markdown_cases/` for the Markdown output, with `markdown.txt`) and place the problematic Mediawiki markup into a file `mediawiki.txt`, and the desired correct Dokuwiki output into `dokuwiki.txt`.
+* Add a test case directory under `tests/dokuwiki_cases/` (or `tests/markdown_cases/` for the Markdown output, with `markdown.txt` for `core` and `commonmark.txt` for the commonmark plugin) and place the problematic Mediawiki markup into a file `mediawiki.txt`, and the desired correct Dokuwiki output into `dokuwiki.txt`.
 * Run `python -m tests.wikicontent_tests` (or `python -m unittest tests.mdcontent_tests`) to verify that the incorrect output you expected is printed as part of the test failure.
 * Add a commmit which adds the new test case directory.
 * Submit a Pull Request for the test failure. Use the Pull Request description field to explain the problem.

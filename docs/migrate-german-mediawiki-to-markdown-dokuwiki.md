@@ -1,6 +1,6 @@
 # Example: moving a German MediaWiki to a Markdown DokuWiki on a new host
 
-This walkthrough moves a German MediaWiki from one host to DokuWiki 2026-07-14c "Mort" (the current release) with the [commonmark plugin](https://github.com/clockoon/dokuwiki-plugin-commonmark) on a new host:
+This walkthrough moves a German MediaWiki from one host to DokuWiki 2026-07-14c "Mort" (the current release) on a new host, using DokuWiki's own Markdown support (no Markdown plugin needed):
 
 * Pages are stored as Markdown, with their full history (authors, timestamps, comments).
 * Images keep their old versions.
@@ -44,10 +44,9 @@ Only one archive moves from the source host to the target host. The paths `/var/
 
 2. Prepare DokuWiki **before** the import, because yamdwe reads the settings from the target's `conf/` directory:
 
-   * Install the commonmark plugin with the extension manager. The release archive includes its PHP dependencies (`vendor/`).
    * Install the [pageredirect plugin](https://www.dokuwiki.org/plugin:pageredirect) with the extension manager, for the redirect pages (`#WEITERLEITUNG`). It also redirects guests from `intern:` redirect pages to their targets. They don't see the content, only the target's name; see the note in [Redirects](../README.md#redirects). To avoid this, skip the plugin and add `--redirects link` to the import command.
    * In the configuration manager:
-     * Turn on the commonmark setting `force_commonmark`, so all pages are read as Markdown. If it stays off, add `--markdown_marker` to the import command below.
+     * Set "Wiki syntax flavor" (`syntax`) to **`md+dw`** (`$conf['syntax'] = 'md+dw';`): Markdown is the page syntax, and DokuWiki syntax still works, which yamdwe uses for complex tables and footnotes. (For the [commonmark plugin](https://github.com/clockoon/dokuwiki-plugin-commonmark) instead, add `--markdown_flavor commonmark` to the import command, see [Markdown output](../README.md#markdown-output).)
      * Set "How to clean pagenames" (`deaccent`) to **off** (`$conf['deaccent'] = 0;` in `conf/local.php`) to keep umlauts in page names. Changing it after the import breaks the links, because DokuWiki then looks for the pages under other names. See [Page names](../README.md#page-names).
      * Note the name of the start page (`start`, default `start`).
    * Add these rules to `conf/acl.auth.php` (in addition to your other rules), so that only the group `member` can read and write `intern:`:
@@ -81,7 +80,7 @@ Only one archive moves from the source host to the target host. The paths `/var/
 
    * `--dump_namespaces 0,2` imports the articles and the user pages: `Benutzer:Alice` becomes `intern:benutzer:alice`.
    * German link prefixes like `[[Datei:...]]`, `[[Medium:...]]` and `[[Kategorie:...]]` are recognized automatically (see [Wikis in other languages](../README.md#wikis-in-other-languages)). The dump does not contain the alias `Bild` for `Datei`, so `--link_mapping Bild=File` adds it.
-   * `Über uns` becomes `intern:über_uns`. DokuWiki stores it URL-encoded as `data/pages/intern/%C3%BCber_uns.txt`; links to it are written in DokuWiki syntax (`[[intern:über_uns|Über uns]]`, see [Markdown output](../README.md#markdown-output)).
+   * `Über uns` becomes `intern:über_uns`. DokuWiki stores it URL-encoded as `data/pages/intern/%C3%BCber_uns.txt`; links to it are Markdown links (`[Über uns](intern:über_uns)`, see [Markdown output](../README.md#markdown-output)).
    * The main page (`Hauptseite`) becomes `intern:start`, and links to it are rewritten.
    * Redirect pages (`#WEITERLEITUNG [[Über uns]]`) become `#redirect intern:über_uns` for the pageredirect plugin (see [Redirects](../README.md#redirects)).
    * Images go to `intern:file:`, with all their versions.
