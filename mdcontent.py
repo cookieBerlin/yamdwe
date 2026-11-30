@@ -173,8 +173,7 @@ def math_text(math_type, tex, single_line=False):
     return mathjax.math_text(tex, math_type == "DisplayMath", single_line)
 
 
-# set by convert_pagecontent: write '$' in text as '\\$' for the MathJax plugin. Pandoc's Markdown
-# writer drops a '$' after a backslash, so such text is always written as raw Markdown.
+# set by convert_pagecontent: write '$' in text as '\\$' for the MathJax plugin
 _escape_dollars = False
 
 
@@ -186,9 +185,17 @@ def _has_dollar(text):
     return _escape_dollars and "$" in text
 
 
-def _raw_label_text(text):
-    """ Link label or heading text with '$' for the MathJax plugin: raw Markdown with all punctuation escaped """
-    return RawInline("markdown", MARKDOWN_PUNCTUATION.sub(r"\\\1", _dollars(text)))
+def _needs_raw(text):
+    """
+    Text that must not go through Pandoc's Markdown writer: '$' for the MathJax plugin, and any
+    '\\$' (Pandoc 3.9's gfm writer drops a '$' after a backslash: 'C:\\$x' -> 'C:\\\\x')
+    """
+    return _has_dollar(text) or "\\$" in text
+
+
+def _raw_label_text(text, dollars=True):
+    """ Link label, heading or image alt text as raw Markdown with all punctuation escaped (see _needs_raw) """
+    return RawInline("markdown", MARKDOWN_PUNCTUATION.sub(r"\\\1", _dollars(text) if dollars else text))
 
 
 def _math(node, core):
@@ -380,7 +387,7 @@ def protect_text(text, core=False):
 
 def _needs_protection(text, at_line_start, core=False):
     return bool(DOKUWIKI_MARKUP.search(text) or (at_line_start and DOKUWIKI_LINE_START.search(text))
-                or (core and text.endswith("\\")) or _has_dollar(text))
+                or (core and text.endswith("\\")) or _needs_raw(text))
 
 
 def _core_image(alt, target):
@@ -420,13 +427,16 @@ def _protect_inlines(inlines, at_line_start=False, core=False):
                 label = [_core_image(label[0]["c"][1], label[0]["c"][2][0])]
             elif label:
                 text = stringify(label)
-                label = [_raw_label_text(text) if _has_dollar(text) else Str(text)]
+                label = [_raw_label_text(text) if _needs_raw(text) else Str(text)]
             node = {"t": t, "c": [c[0], label, c[2]]}
         elif t in ("Link", "Image"):
             # no %% in link labels (it would show up literally); inline code in labels is mangled by the plugin
             label = [Str(x["c"][1]) if x.get("t") == "Code" else x for x in c[1]]
             if t == "Link":
-                label = [_raw_label_text(x["c"]) if x.get("t") == "Str" and _has_dollar(x["c"]) else x for x in label]
+                label = [_raw_label_text(x["c"]) if x.get("t") == "Str" and _needs_raw(x["c"]) else x for x in label]
+            else:
+                # alt text: MathJax does not look into it, so only Pandoc's '\\$' problem matters
+                label = [_raw_label_text(x["c"], dollars=False) if x.get("t") == "Str" and "\\$" in x["c"] else x for x in label]
             node = {"t": t, "c": [c[0], label, c[2]]}
         elif t == "RawInline" and c[0] == "html":
             tag = c[1].strip().lower()
@@ -482,7 +492,7 @@ def _protect_blocks(blocks, core=False):
             node = _heading(c[0], c[2])
         elif t == "Header":
             inlines = [x for x in c[2] if x.get("t") != "RawInline"]
-            inlines = [_raw_label_text(x["c"]) if x.get("t") == "Str" and _has_dollar(x["c"]) else x for x in inlines]
+            inlines = [_raw_label_text(x["c"]) if x.get("t") == "Str" and _needs_raw(x["c"]) else x for x in inlines]
             node = {"t": t, "c": [c[0], c[1], [_math(x, core) if x.get("t") == "Math" else x for x in inlines]]}
         elif t == "CodeBlock":
             # indented code blocks are parsed as DokuWiki syntax by the plugin, fenced ones are not

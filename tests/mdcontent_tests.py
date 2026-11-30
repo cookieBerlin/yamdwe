@@ -263,6 +263,20 @@ class CoreProtectionTest(unittest.TestCase):
         # a backslash before a letter is no escape in Markdown, so it needs nothing
         self.assertEqual(convert("Plain text, C:\\Data, 100% done.").strip(), "Plain text, C:\\Data, 100% done.")
 
+    def test_backslash_dollar(self):
+        # Pandoc 3.9's gfm writer drops a '$' after a backslash ('C:\$x' -> 'C:\\x'), so such text is raw Markdown
+        cases = [
+            (r"C:\$x and a$b", r"C\:\\\$x and a\$b", r"%%C\:\\\$x%% and a\$b"),
+            (r"[[Page|a\$b]]", r"[a\\\$b](:page)", r"[a\\\$b](:page)"),
+            (r"== a\$b ==", r"## a\$b", r"## a\\\$b"),
+            (r"[[File:A.png|20px|a\$b]]", r"![a\$b](file:a.png?20)", r"![a\\\$b](file:a.png?20)"),
+            (r"<code>a\$b</code>", r"`a\$b`", r"`a\$b`"),
+        ]
+        for text, core, commonmark in cases:
+            with self.subTest(text=text):
+                self.assertEqual(convert(text).strip(), core)
+                self.assertEqual(convert_cm(text).strip(), commonmark)
+
     def test_paragraph_start(self):
         self.assertEqual(convert("^ caret").strip(), r"\^ caret")
         self.assertEqual(convert("---- line").strip(), r"\-\-\-\- line")
