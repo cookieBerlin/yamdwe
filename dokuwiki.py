@@ -377,6 +377,10 @@ def make_namespace_prefix(namespace):
         raise RuntimeError("Invalid namespace '%s'" % namespace)
     return ":".join(parts) + ":"
 
+# Left-to-right/right-to-left marks and embeddings (U+200E, U+200F, U+202A-U+202E), often pasted in by
+# accident; MediaWiki removes them from titles (MediaWikiTitleCodec::splitTitleString)
+_DIRECTION_MARKS = re.compile("[\u200e\u200f\u202a-\u202e]+")
+
 def make_dokuwiki_pagename(mediawiki_name):
     """
     Convert a canonical mediawiki pagename to a dokuwiki pagename
@@ -386,7 +390,9 @@ def make_dokuwiki_pagename(mediawiki_name):
     and trailing ':', '_', '.', '-' and collapses separators. An empty result is possible.
 
     A MediaWiki namespace prefix ('Benutzer:Alice') is written localized or canonical, see set_namespaces.
+    Invisible text direction marks are removed first, like MediaWiki does for titles and link targets.
     """
+    mediawiki_name = _DIRECTION_MARKS.sub("", mediawiki_name)
     if _namespace_map is not None:
         mediawiki_name = _namespace_map.title(mediawiki_name, _namespace_names)
     return names.clean_id(mediawiki_name.replace("/", ":"))

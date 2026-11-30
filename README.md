@@ -155,6 +155,8 @@ Page, media and user names are cleaned exactly like Dokuwiki's `cleanID()` does 
 
 With the default `deaccent = 1`, accented characters are replaced (`ü` → `ue`, `ß` → `ss`, `é` → `e`), e.g. `Zürich Café` becomes `zuerich_cafe`. `--deaccent 0` (keep accents), `1` (replace them) or `2` (romanize) overrides the configured setting. With `deaccent = 0`, names keep their accents and the files on disk are URL-encoded like Dokuwiki does it (`fnencode = url`). `fnencode = safe` is not supported for non-ASCII names.
 
+Invisible text direction marks (U+200E, U+200F, U+202A–U+202E, often pasted in by accident) are removed from page names and link targets first, like MediaWiki does, so such links still point to the right page.
+
 Pages whose name is empty after cleaning (e.g. `!!!`) are skipped with a warning.
 
 Links are written with absolute page ids: an id without a namespace gets a leading `:` (`[[:page]]`, `[text](:page)`), because Dokuwiki resolves ids without `:` relative to the namespace of the current page, so a link from `projects:foo` to `[[page]]` would point to `projects:page`.
