@@ -85,7 +85,9 @@ class ProtectionTest(unittest.TestCase):
         self.assertEqual(markdown("a\n----\nb"), "a\n\n------------------------------------------------------------------------\n\nb")
 
     def test_media_link_with_formatted_label(self):
-        self.assertEqual(markdown("[[Media:A.pdf|''the'' file]]"), "![*the* file](file:a.pdf?linkonly)")
+        # DokuWiki does not parse markup in media titles: plain text
+        self.assertEqual(markdown("[[Media:A.pdf|''the'' file]]"), "![the file](file:a.pdf?linkonly)")
+        self.assertEqual(markdown("[[File:A.png|100px|a ''b'' | c]]"), "![a b / c](file:a.png?100)")
 
 
 class SpecialPageLinkTest(unittest.TestCase):
@@ -113,7 +115,7 @@ class GalleryTest(unittest.TestCase):
 
     def test_gallery(self):
         cases = [
-            ("<gallery>\nFile:A.png|cap ''x''\nImage:B.png\n\n</gallery>", "![cap *x*](file:a.png?120) ![B.png](file:b.png?120)"),
+            ("<gallery>\nFile:A.png|cap ''x''\nImage:B.png\n\n</gallery>", "![cap x](file:a.png?120) ![B.png](file:b.png?120)"),
             ('<GALLERY mode="packed" widths=200px heights="150px">\nA.png|alt=Alt|link=Main Page|[[Main Page|home]] page\n</gallery>',
              "![home page](file:a.png?200)"),
             ("Before\n<gallery>\nC.png\n</gallery>\nafter", "Before\n\n![C.png](file:c.png?120)\n\nafter"),

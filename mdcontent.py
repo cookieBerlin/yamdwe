@@ -215,7 +215,9 @@ def _link(inlines, target):
 
 def _image(alt, target):
     if _is_ascii(target):
-        return Image(_plain_attr(), alt, [target, ""])
+        # the alt text becomes the DokuWiki media title, which DokuWiki does not parse: plain text
+        title = _dw_title(alt)
+        return Image(_plain_attr(), [Str(title)] if title else [], [target, ""])
     title = _dw_title(alt)
     return RawInline("markdown", "{{%s|%s}}" % (target, title) if title else "{{%s}}" % target)
 
