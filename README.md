@@ -161,6 +161,8 @@ Pages whose name is empty after cleaning (e.g. `!!!`) are skipped with a warning
 
 Links are written with absolute page ids: an id without a namespace gets a leading `:` (`[[:page]]`, `[text](:page)`), because Dokuwiki resolves ids without `:` relative to the namespace of the current page, so a link from `projects:foo` to `[[page]]` would point to `projects:page`.
 
+Names that the terminal cannot show (e.g. `Gyűjtés` with an ISO-8859-1 locale) are printed as escapes like `Gy\u0171jtés` instead of stopping the export.
+
 #### Markdown output
 
 By default the pages are written in Dokuwiki syntax. With `--format markdown` every revision is written as Markdown for the Dokuwiki [commonmark plugin](https://github.com/clockoon/dokuwiki-plugin-commonmark):

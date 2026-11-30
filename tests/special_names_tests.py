@@ -2,6 +2,7 @@
 """
 Exports with special names, from open issues of the original yamdwe (github.com/projectgus/yamdwe):
 
+* #34: a terminal that cannot show every character (e.g. an ISO-8859-1 locale) must not stop the export
 * #38: invisible text direction marks (U+200E ...) in link targets, which MediaWiki removes
 * #36: category pages, exported from an XML dump with --dump_namespaces 0,14
 * #49: Chinese page and image names
@@ -97,6 +98,16 @@ class SpecialNamesExportTest(unittest.TestCase):
                          "Links: [[intern:中文页面]], [[intern:gyűjtes]], [[intern:start|this page]], "
                          "[[intern:category:projects|all projects]].")
         self.assertEqual(self.read("pages", "intern", "category", "projects.txt"), "All our projects. Back to the [[intern:start]].")
+
+    def test_terminal_that_cannot_show_all_characters(self):
+        # #34: like a terminal with an ISO-8859-1 locale; 'ű' and Chinese are printed as escapes
+        out = io.TextIOWrapper(io.BytesIO(), encoding="latin-1")
+        self.export(stdout=out)
+        out.flush()
+        printed = out.buffer.getvalue().decode("latin-1")
+        self.assertIn("page 'Gy\\u0171jtés'", printed)
+        self.assertIn("page '\\u4e2d\\u6587\\u9875\\u9762'", printed)
+        self.assertIn("Done.", printed)
 
 
 if __name__ == "__main__":

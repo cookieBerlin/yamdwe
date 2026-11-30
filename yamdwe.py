@@ -14,7 +14,17 @@ Licensed under New BSD License as described in the file LICENSE.
 import argparse, sys, getpass, datetime, json
 import mediawiki, mediawiki_dump, mediawiki_images, mediawiki_templates, dokuwiki, wikicontent
 
+def tolerant_output():
+    """
+    Print characters the terminal encoding cannot show (e.g. 'ű' with an ISO-8859-1 locale) as
+    escapes like \\u0171 instead of stopping the export with a UnicodeEncodeError
+    """
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):  # not when redirected to e.g. io.StringIO
+            stream.reconfigure(errors="backslashreplace")
+
 def main():
+    tolerant_output()
     # the wikicontent code (that uses visitor module) tends to recurse quite deeply for complex pages
     sys.setrecursionlimit(20000)
 
