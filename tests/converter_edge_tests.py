@@ -135,11 +135,13 @@ class DokuwikiTableCellTest(unittest.TestCase):
     def test_inlines_built_by_hand(self):
         quoted = {"t": "Quoted", "c": [{"t": "SingleQuote"}, [Str("q")]]}
         cite = {"t": "Cite", "c": [[], [Str("cite")]]}
+        smallcaps = {"t": "SmallCaps", "c": [Str("SC")]}  # Pandoc's MediaWiki reader does not produce it (2026-11-30)
         underline = {"t": "Underline", "c": [Str("u")]}
         strikeout = {"t": "Strikeout", "c": [Str("s")]}
         latex = RawInline("latex", "\\LaTeX")  # raw formats other than HTML are dropped
         raw = [RawInline("html", "<sup>"), RawInline("html", "<s>"), RawInline("html", "<br/>"), RawInline("html", "<font>")]
         self.assertEqual(mdcontent._dw_inlines([quoted, Space(), cite, underline, strikeout, latex] + raw), "'q' cite__u__<del>s</del><sup><del>\\\\ ")
+        self.assertEqual(mdcontent._dw_inlines([Str("a"), Space(), smallcaps]), "a SC")
 
     def test_blocks_built_by_hand(self):
         blocks = [

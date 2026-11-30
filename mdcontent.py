@@ -479,7 +479,9 @@ def _dw_inlines(inlines):
             quote = '"' if c[0]["t"] == "DoubleQuote" else "'"
             parts.append(quote + _dw_inlines(c[1]) + quote)
         elif t in ("Span", "Cite"):
-            parts.append(_dw_inlines(c[1] if t == "Span" else c[1]))
+            parts.append(_dw_inlines(c[1]))
+        elif t == "SmallCaps":  # Dokuwiki has no small caps: keep the text
+            parts.append(_dw_inlines(c))
         elif t == "Math":
             parts.append(_dw_text(c[1]))
         elif t == "RawInline" and c[0] == "html":
