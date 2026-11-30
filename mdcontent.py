@@ -78,18 +78,28 @@ def _pandoc(args, text):
     return result.stdout
 
 
-def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, file_namespace="file", flavor="core"):
+def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, file_namespace="file", flavor="core", mathjax_plugin=False):
     """
     Convert a string in MediaWiki content format to Markdown for DokuWiki.
 
     namespace_prefix (e.g. "intern:") is put in front of all internal page and file links.
     page_ids maps cleaned page names to the names they are exported as (e.g. the main page to "start").
     flavor: "core" (DokuWiki's own Markdown) or "commonmark" (the commonmark plugin), see FLAVORS.
+    mathjax_plugin: the target has the MathJax plugin, so '$' in text is written as '\\$' (see mathjax.py)
     """
+    global _escape_dollars
     if flavor not in FLAVORS:
         raise RuntimeError("Unknown Markdown flavor '%s' (supported: %s)" % (flavor, ", ".join(FLAVORS)))
     if not content.strip():
         return ""
+    _escape_dollars = mathjax_plugin
+    try:
+        return _convert(title, content, namespace_prefix, page_ids, file_namespace, flavor)
+    finally:
+        _escape_dollars = False
+
+
+def _convert(title, content, namespace_prefix, page_ids, file_namespace, flavor):
     content = mathjax.mark_display_math(rewrite_galleries(content))
     ast = json.loads(_pandoc(["-f", "mediawiki", "-t", "json"], content))
     core = flavor == "core"
@@ -161,6 +171,24 @@ def rewrite_galleries(text):
 def math_text(math_type, tex, single_line=False):
     """ MathJax delimiters for a Pandoc Math node (InlineMath or DisplayMath) """
     return mathjax.math_text(tex, math_type == "DisplayMath", single_line)
+
+
+# set by convert_pagecontent: write '$' in text as '\\$' for the MathJax plugin. Pandoc's Markdown
+# writer drops a '$' after a backslash, so such text is always written as raw Markdown.
+_escape_dollars = False
+
+
+def _dollars(text):
+    return mathjax.escape_dollars(text) if _escape_dollars else text
+
+
+def _has_dollar(text):
+    return _escape_dollars and "$" in text
+
+
+def _raw_label_text(text):
+    """ Link label or heading text with '$' for the MathJax plugin: raw Markdown with all punctuation escaped """
+    return RawInline("markdown", MARKDOWN_PUNCTUATION.sub(r"\\\1", _dollars(text)))
 
 
 def _math(node, core):
@@ -343,6 +371,7 @@ def protect_text(text, core=False):
     commonmark: %%...%% (or <nowiki> if the text contains %%) with Markdown escapes inside.
     core: Markdown escapes only; %%...%% without escapes if the text ends with a backslash.
     """
+    text = _dollars(text)
     if core and text.endswith("\\"):
         return _unformatted(text)
     escaped = MARKDOWN_PUNCTUATION.sub(r"\\\1", text)
@@ -351,7 +380,7 @@ def protect_text(text, core=False):
 
 def _needs_protection(text, at_line_start, core=False):
     return bool(DOKUWIKI_MARKUP.search(text) or (at_line_start and DOKUWIKI_LINE_START.search(text))
-                or (core and text.endswith("\\")))
+                or (core and text.endswith("\\")) or _has_dollar(text))
 
 
 def _core_image(alt, target):
@@ -365,10 +394,12 @@ def _heading(level, inlines):
     def plain(key, value, fmt, meta):
         if key in ("Note", "RawInline"):
             return []
-        if key == "Math":
-            return Str(math_text(value[0]["t"], value[1], single_line=True))
+        if key == "Str":
+            return Str(_dollars(value))
         return None
-    inlines = walk(inlines, plain, "", {})
+    def math(key, value, fmt, meta):
+        return Str(math_text(value[0]["t"], value[1], single_line=True)) if key == "Math" else None
+    inlines = walk(walk(inlines, plain, "", {}), math, "", {})
     text = " ".join(stringify(inlines).split())
     return RawBlock("markdown", ("#" * level + " " + text + (" #" if text.endswith("#") else "")).rstrip())
 
@@ -388,11 +419,14 @@ def _protect_inlines(inlines, at_line_start=False, core=False):
             if len(label) == 1 and label[0].get("t") == "Image":
                 label = [_core_image(label[0]["c"][1], label[0]["c"][2][0])]
             elif label:
-                label = [Str(stringify(label))]
+                text = stringify(label)
+                label = [_raw_label_text(text) if _has_dollar(text) else Str(text)]
             node = {"t": t, "c": [c[0], label, c[2]]}
         elif t in ("Link", "Image"):
             # no %% in link labels (it would show up literally); inline code in labels is mangled by the plugin
             label = [Str(x["c"][1]) if x.get("t") == "Code" else x for x in c[1]]
+            if t == "Link":
+                label = [_raw_label_text(x["c"]) if x.get("t") == "Str" and _has_dollar(x["c"]) else x for x in label]
             node = {"t": t, "c": [c[0], label, c[2]]}
         elif t == "RawInline" and c[0] == "html":
             tag = c[1].strip().lower()
@@ -448,6 +482,7 @@ def _protect_blocks(blocks, core=False):
             node = _heading(c[0], c[2])
         elif t == "Header":
             inlines = [x for x in c[2] if x.get("t") != "RawInline"]
+            inlines = [_raw_label_text(x["c"]) if x.get("t") == "Str" and _has_dollar(x["c"]) else x for x in inlines]
             node = {"t": t, "c": [c[0], c[1], [_math(x, core) if x.get("t") == "Math" else x for x in inlines]]}
         elif t == "CodeBlock":
             # indented code blocks are parsed as DokuWiki syntax by the plugin, fenced ones are not
@@ -583,11 +618,16 @@ def _dokuwiki_table(node, core=False):
     return blocks
 
 
-def _dw_text(text):
-    """ Literal text in DokuWiki syntax (no Markdown escaping) """
+def _dw_text(text, core=False):
+    """
+    Literal text in DokuWiki syntax (no Markdown escaping). For the MathJax plugin '$' becomes '\\$'
+    (MathJax shows '$'); core ('md+dw') also removes Markdown escapes in DokuWiki syntax, so outside
+    of %%...%% it is '\\\\$' there.
+    """
     if DOKUWIKI_MARKUP.search(text) or DOKUWIKI_LINE_START.search(text):
+        text = _dollars(text)
         return "<nowiki>%s</nowiki>" % text if "%%" in text else "%%%%%s%%%%" % text
-    return text
+    return text.replace("$", "\\\\$") if core and _has_dollar(text) else _dollars(text)
 
 
 def _dw_inlines(inlines, core=False):
@@ -596,7 +636,7 @@ def _dw_inlines(inlines, core=False):
     for node in inlines:
         t, c = node.get("t"), node.get("c")
         if t == "Str":
-            parts.append(_dw_text(c))
+            parts.append(_dw_text(c, core))
         elif t in ("Space", "SoftBreak"):
             parts.append(" ")
         elif t == "LineBreak":

@@ -41,13 +41,14 @@ def canonicalise_file_namespace(target):
     """
     return re.sub(mw_file_namespace_aliases, dw_file_namespace, target)
 
-def convert_pagecontent(title, content, namespace_prefix="", page_ids=None):
+def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, mathjax_plugin=False):
     """
     Convert a string in Mediawiki content format to a string in
     Dokuwiki content format.
 
     namespace_prefix (e.g. "intern:") is put in front of all internal page and file links.
     page_ids maps cleaned page names to the names they are exported as (e.g. the main page to "start").
+    mathjax_plugin: the target has the MathJax plugin, so '$' in text (not in code) is written as '\\$' (see mathjax.py)
     """
 
     # this is a hack for mwlib discarding the content of <nowiki> tags
@@ -70,6 +71,8 @@ def convert_pagecontent(title, content, namespace_prefix="", page_ids=None):
     context["nowiki_plaintext"] = nowiki_plaintext # hacky way of attaching to child nodes
     context["namespace_prefix"] = namespace_prefix
     context["page_ids"] = page_ids or {}
+    context["mathjax_plugin"] = mathjax_plugin
+    context["in_code"] = 0  # inside <code>, <pre>, <tt> or an indented block: '$' stays as it is
     result = convert(root, context, False)
 
     # mwlib doesn't parse NOTOC, so check for it manually
@@ -103,9 +106,19 @@ def convert(text, context, trailing_newline):
     m = re.match(r"<__yamdwe_nowiki>([0-9]+)</__yamdwe_nowiki>", text._text)
     if m is not None: # nowiki content!
         index = int(m.group(1))
-        return context["nowiki_plaintext"][index] # nowiki_plaintext entry includes <nowiki> tags
+        text = context["nowiki_plaintext"][index] # nowiki_plaintext entry includes <nowiki> tags
     else:
-        return text.caption
+        text = text.caption
+    return mathjax.escape_dollars(text) if context.get("mathjax_plugin") and not context.get("in_code") else text
+
+
+def convert_code_children(node, context):
+    """ convert_children for code: MathJax does not look into code, so '$' is not escaped there """
+    context["in_code"] = context.get("in_code", 0) + 1
+    try:
+        return convert_children(node, context)
+    finally:
+        context["in_code"] -= 1
 
 @visitor.when(Section)
 def convert(section, context, trailing_newline):
@@ -274,9 +287,9 @@ def convert(row, context, trailing_newline):
 def convert(pre, context, trailing_newline):
     in_list = len(context["list_stack"]) > 0
     if trailing_newline and not in_list: # in its own paragraph, use a two space indent
-        return "  " + convert_children(pre, context).replace("\n","\n  ").strip(" ")
+        return "  " + convert_code_children(pre, context).replace("\n","\n  ").strip(" ")
     else: # inline in a list or a paragraph body, use <code> tags
-        return "<code>" + convert_children(pre, context) + "</code>"
+        return "<code>" + convert_code_children(pre, context) + "</code>"
 
 @visitor.when(TagNode)
 def convert(tag, context, trailing_newline):
@@ -289,6 +302,8 @@ def convert(tag, context, trailing_newline):
     }
     if tag.tagname in simple_tagitems:
         pre,post = simple_tagitems[tag.tagname]
+        if tag.tagname in ("tt", "code"):
+            return pre + convert_code_children(tag, context) + post
         return pre + convert_children(tag, context) + post
     elif tag._text is not None:
         if tag._text.replace(" ","").replace("/","") == "<br>":

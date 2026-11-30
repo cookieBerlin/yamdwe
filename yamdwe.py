@@ -12,7 +12,7 @@ Copyright (C) 2014 Angus Gratton
 Licensed under New BSD License as described in the file LICENSE.
 """
 import argparse, sys, getpass, datetime, json
-import mediawiki, mediawiki_dump, mediawiki_images, mediawiki_redirects, mediawiki_templates, dokuwiki, mdcontent, wikicontent
+import mediawiki, mediawiki_dump, mediawiki_images, mediawiki_redirects, mediawiki_templates, dokuwiki, mathjax, mdcontent, wikicontent
 
 def tolerant_output():
     """
@@ -55,7 +55,8 @@ def main():
 
     exporter = dokuwiki.Exporter(args.dokuwiki, args.template_replacements, parse_link_mappings(args.link_mapping), args.mark_last_revision, args.namespace, args.deaccent,
                                 args.format, args.markdown_marker, importer.get_namespace_map(), args.namespace_names,
-                                args.redirects, (args.redirect_words or []) + importer.get_redirect_words(), args.markdown_flavor)
+                                args.redirects, (args.redirect_words or []) + importer.get_redirect_words(), args.markdown_flavor,
+                                args.mathjax)
 
     # Set the wikicontent's definition of File: and Image: prefixes (varies by language settings)
     canonical_file, aliases = importer.get_file_namespaces()
@@ -159,6 +160,7 @@ arguments.add_argument('--mark_last_revision', action="store_true", help="Append
 arguments.add_argument('--namespace', metavar='NAMESPACE', help="Put all pages, media and internal links under this Dokuwiki namespace, e.g. 'intern' (default: root namespace)")
 arguments.add_argument('--format', choices=dokuwiki.OUTPUT_FORMATS, default="dokuwiki", help="Output syntax of the pages: 'dokuwiki' (default) or 'markdown' (see --markdown_flavor)")
 arguments.add_argument('--markdown_flavor', choices=mdcontent.FLAVORS, default="core", help="With --format markdown: 'core' (default) for Dokuwiki's own Markdown (release 2026-07-14 \"Mort\" or newer, $conf['syntax'] = 'md+dw'), or 'commonmark' for the Dokuwiki commonmark plugin (https://github.com/clockoon/dokuwiki-plugin-commonmark). The markdowku and mdpage plugins are not supported (markdowku crashes on current Dokuwiki, mdpage is abandoned).")
+arguments.add_argument('--mathjax', choices=mathjax.MODES, default="auto", help="Does the target Dokuwiki have the MathJax plugin (https://www.dokuwiki.org/plugin:mathjax)? 'auto' (default) looks for it in lib/plugins/. Formulas (<math>) are always written for the plugin ($...$, $$...$$); with the plugin, '$' in normal text is written as '\\$', because MathJax would take text between two '$' for a formula")
 arguments.add_argument('--markdown_marker', action="store_true", help="With --format markdown --markdown_flavor commonmark: start every revision with '<!DOCTYPE markdown>'. Needed if the commonmark plugin's force_commonmark setting is off (default: no marker)")
 arguments.add_argument('--namespace_names', choices=["localized", "canonical"], default="localized", help="How pages in MediaWiki namespaces are named: 'localized' as in the wiki (e.g. 'benutzer:alice', default) or 'canonical' English names ('user:alice'). Links follow the same setting; media always go to the 'file' namespace")
 arguments.add_argument('--keep_main_page_name', action="store_true", help="Keep the converted name of the MediaWiki main page (default: it becomes the start page of the target namespace, e.g. 'intern:start', and links to it are rewritten)")

@@ -8,7 +8,7 @@ Licensed under New BSD License as described in the file LICENSE.
 """
 import os, os.path, gzip, re, requests, calendar
 from requests.auth import HTTPBasicAuth
-import wikicontent, mdcontent
+import mathjax, wikicontent, mdcontent
 import simplemediawiki
 import names
 import mediawiki_namespaces
@@ -18,7 +18,7 @@ from pmw2dw import pmw2dw_args, pmw2dw_converter
 class Exporter(object):
     def __init__(self, rootpath, template_replacements=None, link_mappings=None, mark_last_revision=False, namespace=None, deaccent=None,
                  output_format="dokuwiki", markdown_marker=False, namespace_map=None, namespace_names="localized",
-                 redirects="plugin", redirect_words=(), markdown_flavor="core"):
+                 redirects="plugin", redirect_words=(), markdown_flavor="core", mathjax_plugin="auto"):
         """
         rootpath: root of the Dokuwiki installation
         template_replacements: optional path to a JSON file mapping MediaWiki template strings to replacements
@@ -38,6 +38,8 @@ class Exporter(object):
         redirect_words: redirect magic words in addition to mediawiki_redirects.DEFAULT_WORDS, e.g. ['#UMLEITUNG']
         markdown_flavor: with "markdown", the Markdown reader of the target (see mdcontent.FLAVORS): "core" for
                          Dokuwiki's own Markdown ($conf['syntax'] = 'md+dw'), "commonmark" for the commonmark plugin
+        mathjax_plugin: does the target have the MathJax plugin (see mathjax.MODES)? "auto" looks for it in
+                        lib/plugins/; with the plugin, '$' in text is written as '\\$' so MathJax does not take it for math
         """
         set_namespaces(namespace_map, namespace_names)
         if namespace_map is not None:
@@ -63,6 +65,12 @@ class Exporter(object):
         self.root = rootpath
         if not os.path.isdir(rootpath):
             raise RuntimeError("Dokuwiki root path '%s' does not point to a directory" % rootpath)
+
+        if mathjax_plugin not in mathjax.MODES:
+            raise RuntimeError("Unknown --mathjax value '%s' (supported: %s)" % (mathjax_plugin, ", ".join(mathjax.MODES)))
+        self.mathjax_plugin = mathjax_plugin == "yes" or (mathjax_plugin == "auto" and mathjax.plugin_installed(rootpath))
+        if self.mathjax_plugin:
+            print("The target has the MathJax plugin (or --mathjax yes): '$' in text is written as '\\$', so MathJax does not take it for math.")
 
         # clean names exactly like this Dokuwiki installation does (its character tables and conf/ settings)
         names.configure_from_dokuwiki(rootpath, deaccent)
@@ -291,13 +299,14 @@ class Exporter(object):
             text = mediawiki_redirects.MOVED_TEXT % {"target": target.lstrip(":")}
         if self.output_format == "markdown":
             content = self.pmw2dw_conv.pre_process_markdown(text, identifier)
-            content = mdcontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids, flavor=self.markdown_flavor)
+            content = mdcontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids, flavor=self.markdown_flavor,
+                                                    mathjax_plugin=self.mathjax_plugin)
             if self.markdown_marker:
                 content = mdcontent.MARKDOWN_MARKER + "\n" + content
             return content
         content = self.pmw2dw_conv.pre_process(text, identifier)
         if content:  # mwlib uparser throws error if no content
-            content = wikicontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids)
+            content = wikicontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids, self.mathjax_plugin)
         else:
             print(f"{title} had no content, skipping!")
         return self.pmw2dw_conv.post_process(content)
