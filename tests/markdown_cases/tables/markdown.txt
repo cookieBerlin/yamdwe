@@ -2,7 +2,7 @@ Simple table:
 
 | Name                         | Value |
 |------------------------------|-------|
-| %%a\|b%%                     | 1     |
+| a\|b                         | 1     |
 | [Zürich Café](:zuerich_cafe) | **2** |
 
 Merged cells and a caption:

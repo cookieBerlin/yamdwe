@@ -1,10 +1,10 @@
-## Heading with \_\_underscores\_\_
+## Heading with __underscores__
 
-Text with %%\_\_double%% %%underscores\_\_\,%% [link](:link) and plain words, %%a\/\/b\,%% %%\*\*%% stars, C:\Data, %%x\\\\%% y, 100% and <nowiki>50\%\%</nowiki> off, %%a\|b\.%%
+Text with \_\_double underscores\_\_\, [link](:link) and plain words, a\/\/b\, \*\* stars, C:\Data, %%x\\%% y, 100% and 50\%\% off, a\|b\.
 
-%%\^%% starts with a caret
+\^ starts with a caret
 
-%%\|%% starts with a pipe
+\| starts with a pipe
 
 <del>struck</del> ~~struck too~~ underline span <sub>sub</sub> <sup>sup</sup> line\
 break.
@@ -19,6 +19,6 @@ echo `a` ``b``;
 
 **Term**
 
-Definition with %%\_\_underscores\_\_%%
+Definition with \_\_underscores\_\_
 
 - [code label](:zuerich_cafe)

@@ -133,7 +133,7 @@ class RedirectExportTest(unittest.TestCase):
         self.assertEqual(int(last[7]), len("~~REDIRECT>intern:ueber_uns#kontakt~~\n") - len("Some old content."))
 
     def test_markdown_marker(self):
-        self.export("--format", "markdown", "--markdown_marker")
+        self.export("--format", "markdown", "--markdown_flavor", "commonmark", "--markdown_marker")
         self.assertEqual(self.page("alte_seite"), "<!DOCTYPE markdown>\n#redirect intern:ueber_uns#kontakt\n")
 
     def test_link(self):

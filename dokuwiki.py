@@ -18,7 +18,7 @@ from pmw2dw import pmw2dw_args, pmw2dw_converter
 class Exporter(object):
     def __init__(self, rootpath, template_replacements=None, link_mappings=None, mark_last_revision=False, namespace=None, deaccent=None,
                  output_format="dokuwiki", markdown_marker=False, namespace_map=None, namespace_names="localized",
-                 redirects="plugin", redirect_words=()):
+                 redirects="plugin", redirect_words=(), markdown_flavor="core"):
         """
         rootpath: root of the Dokuwiki installation
         template_replacements: optional path to a JSON file mapping MediaWiki template strings to replacements
@@ -26,9 +26,9 @@ class Exporter(object):
         mark_last_revision: append " + move from mediawiki to dokuwiki" to the comment of each page's current revision
         namespace: optional Dokuwiki namespace (e.g. "intern") that all pages, media and links are put under
         deaccent: override the Dokuwiki 'deaccent' setting (0, 1 or 2) used to clean page names
-        output_format: "dokuwiki" (Dokuwiki syntax via mwlib) or "markdown" (for the Dokuwiki commonmark plugin, via Pandoc)
-        markdown_marker: with "markdown", start every revision with '<!DOCTYPE markdown>' (needed if the commonmark
-                         plugin's force_commonmark setting is off)
+        output_format: "dokuwiki" (Dokuwiki syntax via mwlib) or "markdown" (via Pandoc)
+        markdown_marker: with "markdown" and the commonmark flavor, start every revision with '<!DOCTYPE markdown>'
+                         (needed if the commonmark plugin's force_commonmark setting is off)
         namespace_map: mediawiki_namespaces.NamespaceMap of the source wiki. Its localized file, media and category
                        link prefixes are rewritten to the canonical ones before conversion (link_mappings win).
         namespace_names: "localized" or "canonical" names for pages in MediaWiki namespaces ('benutzer:alice' or
@@ -36,6 +36,8 @@ class Exporter(object):
         redirects: how MediaWiki redirect pages are written (see mediawiki_redirects.MODES): "plugin" for the
                    Dokuwiki pageredirect plugin, "link" as a page with a link to the target, "skip" not at all
         redirect_words: redirect magic words in addition to mediawiki_redirects.DEFAULT_WORDS, e.g. ['#UMLEITUNG']
+        markdown_flavor: with "markdown", the Markdown reader of the target (see mdcontent.FLAVORS): "core" for
+                         Dokuwiki's own Markdown ($conf['syntax'] = 'md+dw'), "commonmark" for the commonmark plugin
         """
         set_namespaces(namespace_map, namespace_names)
         if namespace_map is not None:
@@ -47,7 +49,12 @@ class Exporter(object):
         self.redirects = redirects
         self.redirect_words = mediawiki_redirects.RedirectWords(redirect_words)
         self.mark_last_revision = mark_last_revision
+        if markdown_flavor not in mdcontent.FLAVORS:
+            raise RuntimeError("Unknown Markdown flavor '%s' (supported: %s)" % (markdown_flavor, ", ".join(mdcontent.FLAVORS)))
+        if markdown_marker and markdown_flavor != "commonmark":
+            raise RuntimeError("The '<!DOCTYPE markdown>' marker line is only for the commonmark plugin (--markdown_flavor commonmark)")
         self.output_format = output_format
+        self.markdown_flavor = markdown_flavor
         self.markdown_marker = markdown_marker
         if output_format == "markdown":
             mdcontent.check_pandoc()
@@ -284,7 +291,7 @@ class Exporter(object):
             text = mediawiki_redirects.MOVED_TEXT % {"target": target.lstrip(":")}
         if self.output_format == "markdown":
             content = self.pmw2dw_conv.pre_process_markdown(text, identifier)
-            content = mdcontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids)
+            content = mdcontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids, flavor=self.markdown_flavor)
             if self.markdown_marker:
                 content = mdcontent.MARKDOWN_MARKER + "\n" + content
             return content

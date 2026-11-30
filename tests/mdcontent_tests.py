@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-Tests for the Markdown output (mdcontent.py, --format markdown) for the DokuWiki commonmark plugin.
+Tests for the Markdown output (mdcontent.py, --format markdown): DokuWiki's own Markdown (flavor
+"core", the default) and the DokuWiki commonmark plugin (flavor "commonmark").
 
-The reference cases are in tests/markdown_cases/<case>/ (mediawiki.txt -> markdown.txt).
+The reference cases are in tests/markdown_cases/<case>/ (mediawiki.txt -> markdown.txt for core,
+commonmark.txt for commonmark).
 
 Run with:  .venv/bin/python -m unittest tests.mdcontent_tests
 """
@@ -22,7 +24,13 @@ def setUpModule():
 
 
 def convert(text, prefix="", page_ids=None):
+    """ Markdown for DokuWiki's own Markdown (flavor core) """
     return mdcontent.convert_pagecontent("test", text, prefix, page_ids or {})
+
+
+def convert_cm(text, prefix="", page_ids=None):
+    """ Markdown for the commonmark plugin """
+    return mdcontent.convert_pagecontent("test", text, prefix, page_ids or {}, flavor="commonmark")
 
 
 class ReferenceCasesTest(unittest.TestCase):
@@ -33,9 +41,10 @@ class ReferenceCasesTest(unittest.TestCase):
             with self.subTest(case=case):
                 with open(os.path.join(CASES, case, "mediawiki.txt"), encoding="utf-8") as f:
                     source = f.read()
-                with open(os.path.join(CASES, case, "markdown.txt"), encoding="utf-8") as f:
-                    expected = f.read()
-                self.assertEqual(convert(source, "", {"main_page": "start"}), expected)
+                for name, function in (("markdown.txt", convert), ("commonmark.txt", convert_cm)):
+                    with open(os.path.join(CASES, case, name), encoding="utf-8") as f:
+                        expected = f.read()
+                    self.assertEqual(function(source, "", {"main_page": "start"}), expected, name)
 
 
 class LinkTest(unittest.TestCase):
@@ -80,34 +89,34 @@ class NonAsciiIdTest(unittest.TestCase):
         names.configure_from_dokuwiki(FIXTURE_DOKUWIKI)
 
     def test_page_links(self):
-        self.assertEqual(convert("[[Über uns]]", "intern:").strip(), "[[intern:über_uns|Über uns]]")
-        self.assertEqual(convert("[[Zürich]]").strip(), "[[:zürich|Zürich]]")
-        self.assertEqual(convert("[[Über uns#Geschichte|'''Wir''' a|b]]", "intern:").strip(), "[[intern:über_uns#Geschichte|Wir a/b]]")
+        self.assertEqual(convert_cm("[[Über uns]]", "intern:").strip(), "[[intern:über_uns|Über uns]]")
+        self.assertEqual(convert_cm("[[Zürich]]").strip(), "[[:zürich|Zürich]]")
+        self.assertEqual(convert_cm("[[Über uns#Geschichte|'''Wir''' a|b]]", "intern:").strip(), "[[intern:über_uns#Geschichte|Wir a/b]]")
 
     def test_anchors(self):
-        self.assertEqual(convert("[[#Über|oben]]").strip(), "[[#Über|oben]]")
+        self.assertEqual(convert_cm("[[#Über|oben]]").strip(), "[[#Über|oben]]")
 
     def test_images_and_media_links(self):
-        self.assertEqual(convert("[[File:Bär.png|100px|Ein Bär]]", "intern:").strip(), "{{intern:file:bär.png?100|Ein Bär}}")
-        self.assertEqual(convert("[[Media:Plan Ä.pdf]]", "intern:").strip(), "{{intern:file:plan_ä.pdf?linkonly|Plan Ä.pdf}}")
+        self.assertEqual(convert_cm("[[File:Bär.png|100px|Ein Bär]]", "intern:").strip(), "{{intern:file:bär.png?100|Ein Bär}}")
+        self.assertEqual(convert_cm("[[Media:Plan Ä.pdf]]", "intern:").strip(), "{{intern:file:plan_ä.pdf?linkonly|Plan Ä.pdf}}")
 
     def test_ascii_ids_stay_markdown(self):
-        self.assertEqual(convert("[[Plain]] [[File:Logo.png|20px]] [https://example.org/ü extern]").strip(),
+        self.assertEqual(convert_cm("[[Plain]] [[File:Logo.png|20px]] [https://example.org/ü extern]").strip(),
                          "[Plain](:plain) ![Logo.png](file:logo.png?20) [extern](https://example.org/ü)")
 
     def test_deaccent_1_stays_markdown(self):
         names.configure_from_dokuwiki(FIXTURE_DOKUWIKI, deaccent=1)
-        self.assertEqual(convert("[[Über uns]] [[File:Bär.png]]").strip(), "[Über uns](:ueber_uns) ![Bär.png](file:baer.png)")
+        self.assertEqual(convert_cm("[[Über uns]] [[File:Bär.png]]").strip(), "[Über uns](:ueber_uns) ![Bär.png](file:baer.png)")
 
     def test_label_markup_is_not_protected(self):
         # DokuWiki does not parse markup in link titles; the text next to the link is still protected
-        self.assertEqual(convert("__x__ [[Über uns|a__b]]").strip(), r"%%\_\_x\_\_%% [[:über_uns|a__b]]")
+        self.assertEqual(convert_cm("__x__ [[Über uns|a__b]]").strip(), r"%%\_\_x\_\_%% [[:über_uns|a__b]]")
 
     def test_tables(self):
         # a GFM table cell would end at the '|' of [[id|label]], so the table is written in DokuWiki syntax
-        out = convert("{|\n! A !! B\n|-\n| [[Über uns]] || x\n|}")
+        out = convert_cm("{|\n! A !! B\n|-\n| [[Über uns]] || x\n|}")
         self.assertEqual(out.strip(), "```dokuwiki\n^ A ^ B ^\n| [[:über_uns|Über uns]] | x |\n```")
-        out = convert("{|\n| colspan=2 | [[Datei:Bär.png|10px]] [[Über uns|ü]]\n|}".replace("Datei", "File"))
+        out = convert_cm("{|\n| colspan=2 | [[Datei:Bär.png|10px]] [[Über uns|ü]]\n|}".replace("Datei", "File"))
         self.assertEqual(out.strip(), "```dokuwiki\n| {{file:bär.png?10|Bär.png}} [[:über_uns|ü]] ||\n```")
 
 
@@ -141,7 +150,7 @@ class ConversionTest(unittest.TestCase):
 
 
 class DokuwikiSyntaxProtectionTest(unittest.TestCase):
-    """ The commonmark plugin lets DokuWiki parse the converted text, so DokuWiki markup must stay literal """
+    """ commonmark: the plugin lets DokuWiki parse the converted text, so DokuWiki markup must stay literal """
 
     def test_protect_text(self):
         self.assertEqual(mdcontent.protect_text("__so__"), r"%%\_\_so\_\_%%")
@@ -150,45 +159,87 @@ class DokuwikiSyntaxProtectionTest(unittest.TestCase):
     def test_markup_in_text_is_wrapped(self):
         for text in ("__x__", "a//b", "[[x", "x]]", "{{x", "((x", "~~x", "x\\\\", "a|b", "<nowiki>''x''</nowiki>", "a==b"):
             with self.subTest(text=text):
-                self.assertIn("%%", convert("word " + text + " word"))
+                self.assertIn("%%", convert_cm("word " + text + " word"))
 
     def test_harmless_text_is_not_wrapped(self):
-        self.assertEqual(convert("Plain text, C:\\Data, 100% done.").strip(), "Plain text, C:\\Data, 100% done.")
+        self.assertEqual(convert_cm("Plain text, C:\\Data, 100% done.").strip(), "Plain text, C:\\Data, 100% done.")
 
     def test_paragraph_start(self):
-        self.assertEqual(convert("^ caret").strip(), r"%%\^%% caret")
-        self.assertEqual(convert("x ^ caret").strip(), r"x %%\^%% caret")  # '^' in text is wrapped anyway
-        self.assertEqual(convert("---- line").strip(), r"%%\-\-\-\-%% line")
+        self.assertEqual(convert_cm("^ caret").strip(), r"%%\^%% caret")
+        self.assertEqual(convert_cm("x ^ caret").strip(), r"x %%\^%% caret")  # '^' in text is wrapped anyway
+        self.assertEqual(convert_cm("---- line").strip(), r"%%\-\-\-\-%% line")
 
     def test_headings_and_link_labels_are_not_wrapped(self):
-        self.assertEqual(convert("== A __b__ ==").strip(), r"## A \_\_b\_\_")
-        self.assertEqual(convert("[[Page|a__b <code>c</code>]]").strip(), r"[a\_\_b c](:page)")
+        self.assertEqual(convert_cm("== A __b__ ==").strip(), r"## A \_\_b\_\_")
+        self.assertEqual(convert_cm("[[Page|a__b <code>c</code>]]").strip(), r"[a\_\_b c](:page)")
 
     def test_code_blocks_are_fenced(self):
-        self.assertEqual(convert("<pre>\n[[x]]\n</pre>").strip(), "```\n[[x]]\n```")
-        self.assertEqual(convert('<syntaxhighlight lang="html"><b>x</b></syntaxhighlight>').strip(), "```html5\n<b>x</b>\n```")
-        self.assertEqual(convert("<pre>a ``` b</pre>").strip(), "````\na ``` b\n````")
+        self.assertEqual(convert_cm("<pre>\n[[x]]\n</pre>").strip(), "```\n[[x]]\n```")
+        self.assertEqual(convert_cm('<syntaxhighlight lang="html"><b>x</b></syntaxhighlight>').strip(), "```html5\n<b>x</b>\n```")
+        self.assertEqual(convert_cm("<pre>a ``` b</pre>").strip(), "````\na ``` b\n````")
 
     def test_raw_html(self):
-        self.assertEqual(convert("<s>a</s> <u>b</u> <span>c</span> <sup>d</sup> e<br>f").strip(), "<del>a</del> b c <sup>d</sup> e\\\nf")
-        self.assertEqual(convert('<div class="x">\ntext\n</div>').strip(), "text")
+        self.assertEqual(convert_cm("<s>a</s> <u>b</u> <span>c</span> <sup>d</sup> e<br>f").strip(), "<del>a</del> b c <sup>d</sup> e\\\nf")
+        self.assertEqual(convert_cm('<div class="x">\ntext\n</div>').strip(), "text")
 
     def test_definition_list(self):
-        self.assertEqual(convert(";Term\n:Text").strip(), "**Term**\n\nText")
+        self.assertEqual(convert_cm(";Term\n:Text").strip(), "**Term**\n\nText")
 
     def test_table_cells(self):
-        out = convert("{|\n! A !! B\n|-\n| x|y || __z__\n|}")
+        out = convert_cm("{|\n! A !! B\n|-\n| x|y || __z__\n|}")
         self.assertIn(r"%%x\|y%%", out)
         self.assertIn(r"%%\_\_z\_\_%%", out)
 
 
+class CoreProtectionTest(unittest.TestCase):
+    """ core: DokuWiki parses Markdown and DokuWiki syntax (md+dw); backslash escapes keep DokuWiki markup literal """
+
+    def test_protect_text(self):
+        self.assertEqual(mdcontent.protect_text("__so__", core=True), r"\_\_so\_\_")
+        self.assertEqual(mdcontent.protect_text("a%%b", core=True), r"a\%\%b")
+        # '\\' before a space is a DokuWiki line break even when the first backslash is escaped
+        self.assertEqual(mdcontent.protect_text("x\\", core=True), "%%x\\%%")
+        self.assertEqual(mdcontent.protect_text("50%%\\", core=True), "<nowiki>50%%\\</nowiki>")
+
+    def test_markup_in_text_is_escaped(self):
+        for text in ("__x__", "a//b", "[[x", "x]]", "{{x", "((x", "~~x", "a|b", "<nowiki>''x''</nowiki>", "a==b", "a%%b"):
+            with self.subTest(text=text):
+                out = convert("word " + text + " word")
+                self.assertNotIn("%%", out.replace(r"\%\%", ""))
+                self.assertIn("\\", out)
+
+    def test_trailing_backslash(self):
+        self.assertEqual(convert("x\\\\ y").strip(), "%%x\\\\%% y")
+        self.assertEqual(convert("C:\\Data\\ x").strip(), "%%C:\\Data\\%% x")
+        # a backslash before a letter is no escape in Markdown, so it needs nothing
+        self.assertEqual(convert("Plain text, C:\\Data, 100% done.").strip(), "Plain text, C:\\Data, 100% done.")
+
+    def test_paragraph_start(self):
+        self.assertEqual(convert("^ caret").strip(), r"\^ caret")
+        self.assertEqual(convert("---- line").strip(), r"\-\-\-\- line")
+
+    def test_headings_are_raw(self):
+        self.assertEqual(convert("== A __b__ [[x]] ''c'' ==").strip(), "## A __b__ x c")
+        self.assertEqual(convert("=== C# ===").strip(), "### C# #")
+        self.assertEqual(convert("== A<ref>note</ref> ==").strip(), "## A")
+        self.assertEqual(convert("==<span></span>==").strip(), "##")
+
+    def test_lists_need_no_separator(self):
+        self.assertEqual(convert("* a\n# one\n## nested").strip(), "- a\n\n1.  one\n    1.  nested")
+
+    def test_table_cells(self):
+        out = convert("{|\n! A !! B\n|-\n| x|y || __z__\n|}")
+        self.assertIn(r"x\|y", out)
+        self.assertIn(r"\_\_z\_\_", out)
+
+
 class ListTest(unittest.TestCase):
     def test_separator_between_lists(self):
-        out = convert("* a\n# one\n## nested")
+        out = convert_cm("* a\n# one\n## nested")
         self.assertEqual(out.strip(), "- a\n\n<nowiki></nowiki>\n\n1.  one\n    1.  nested")
 
     def test_no_separator_inside_one_list(self):
-        self.assertNotIn("nowiki", convert("* a\n** b\n* c"))
+        self.assertNotIn("nowiki", convert_cm("* a\n** b\n* c"))
 
 
 class TableTest(unittest.TestCase):
@@ -238,7 +289,15 @@ class ExporterMarkdownTest(unittest.TestCase):
         self.assertEqual(self.export("'''bold''' [[Zürich Café]]"), "**bold** [Zürich Café](:zuerich_cafe)\n")
 
     def test_marker_line(self):
-        self.assertEqual(self.export("''x''", markdown_marker=True), "<!DOCTYPE markdown>\n*x*\n")
+        self.assertEqual(self.export("''x''", markdown_marker=True, markdown_flavor="commonmark"), "<!DOCTYPE markdown>\n*x*\n")
+        with self.assertRaisesRegex(RuntimeError, "only for the commonmark plugin"):
+            dokuwiki.Exporter(self.root, output_format="markdown", markdown_marker=True)
+
+    def test_unknown_flavor(self):
+        with self.assertRaisesRegex(RuntimeError, "Unknown Markdown flavor"):
+            dokuwiki.Exporter(self.root, output_format="markdown", markdown_flavor="markdowku")
+        with self.assertRaisesRegex(RuntimeError, "Unknown Markdown flavor"):
+            mdcontent.convert_pagecontent("test", "x", flavor="gfm")
 
     def test_link_mapping_and_templates(self):
         templates = os.path.join(self._tmp.name, "templates.json")

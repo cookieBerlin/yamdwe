@@ -25,8 +25,8 @@ def setUpModule():
     wikicontent.set_file_namespaces("File", ["File", "Image", "Media"])
 
 
-def markdown(text):
-    return mdcontent.convert_pagecontent("test", text, "", {}).strip()
+def markdown(text, flavor="core"):
+    return mdcontent.convert_pagecontent("test", text, "", {}, flavor=flavor).strip()
 
 
 class PandocTest(unittest.TestCase):
@@ -78,8 +78,9 @@ class ProtectionTest(unittest.TestCase):
         self.assertEqual(mdcontent._protect_blocks([div]), [Para([RawInline("markdown", r"%%x\_\_y%%")])])
 
     def test_blockquote_and_footnote_content_is_protected(self):
-        self.assertEqual(markdown("<blockquote>a__b</blockquote>"), r"> %%a\_\_b%%")
-        self.assertIn(r"[^1]: %%c\|d%%", markdown("x<ref>c|d</ref>"))
+        self.assertEqual(markdown("<blockquote>a__b</blockquote>", "commonmark"), r"> %%a\_\_b%%")
+        self.assertIn(r"[^1]: %%c\|d%%", markdown("x<ref>c|d</ref>", "commonmark"))
+        self.assertEqual(markdown("<blockquote>a__b</blockquote>"), r"> a\_\_b")
 
     def test_other_blocks_pass_unchanged(self):
         self.assertEqual(markdown("a\n----\nb"), "a\n\n------------------------------------------------------------------------\n\nb")
