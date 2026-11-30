@@ -14,7 +14,7 @@ from unittest import mock
 
 from pandocfilters import Str, Space, Para, Plain, RawInline, RawBlock, Emph, Strong
 
-import mdcontent, names, visitor, wikicontent
+import dokuwiki, mdcontent, mediawiki_namespaces, names, visitor, wikicontent
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURE_DOKUWIKI = os.path.join(HERE, "fixtures", "dokuwiki")
@@ -86,6 +86,22 @@ class ProtectionTest(unittest.TestCase):
 
     def test_media_link_with_formatted_label(self):
         self.assertEqual(markdown("[[Media:A.pdf|''the'' file]]"), "![*the* file](file:a.pdf?linkonly)")
+
+
+class SpecialPageLinkTest(unittest.TestCase):
+    """ Special pages do not exist in DokuWiki: links to them keep only their text, like in wikicontent """
+
+    def tearDown(self):
+        dokuwiki.set_namespaces(None)
+
+    def test_markdown(self):
+        dokuwiki.set_namespaces(mediawiki_namespaces.NamespaceMap({-1: "Spezial"}))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(markdown("[[Special:RecentChanges]] and [[:Spezial:Letzte_Änderungen|changes]]"),
+                             "Special:RecentChanges and changes")
+        self.assertEqual(out.getvalue(), "WARNING: Ignoring link to special page Special:RecentChanges\n"
+                                         "WARNING: Ignoring link to special page Spezial:Letzte Änderungen\n")
 
 
 class DokuwikiTableCellTest(unittest.TestCase):

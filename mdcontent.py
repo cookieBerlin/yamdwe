@@ -28,6 +28,7 @@ MARKDOWN_MARKER = "<!DOCTYPE markdown>"
 # link prefixes that point to files (after --link_mapping has mapped localized prefixes)
 FILE_PREFIXES = ("file", "image", "media")
 CATEGORY_PREFIX = "category"
+SPECIAL_NAMESPACE = -1  # mediawiki_namespaces.SPECIAL
 
 _pandoc_path = None
 
@@ -190,6 +191,10 @@ def _action(key, value, context):
             # Without a label Pandoc uses the link target as text; show the file name instead.
             label = inlines if inlines and _text(inlines) != url.replace("_", " ") else [Str(rest)]
             return _image(label, media_id(rest, context) + "?linkonly")
+        if dokuwiki.namespace_number(url.replace("_", " ")) == SPECIAL_NAMESPACE:
+            # special pages do not exist in DokuWiki: keep the label as plain text
+            print("WARNING: Ignoring link to special page " + url.replace("_", " ").lstrip(":"))
+            return inlines
         return _link(inlines, page_link(url, context))
     if key == "Image":
         attr, inlines, (url, title) = value
