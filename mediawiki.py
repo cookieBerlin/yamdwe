@@ -169,6 +169,12 @@ class Importer(object):
         query = { 'action' : 'query', 'meta' : 'siteinfo', 'siprop' : 'namespaces|namespacealiases' }
         return mediawiki_namespaces.NamespaceMap.from_api(self.mw.call(query)['query'])
 
+    def get_redirect_words(self):
+        """ The redirect magic words of this wiki, e.g. ['#WEITERLEITUNG', '#REDIRECT'] """
+        import mediawiki_redirects
+        query = { 'action' : 'query', 'meta' : 'siteinfo', 'siprop' : 'magicwords' }
+        return mediawiki_redirects.words_from_api(self.mw.call(query)['query'])
+
     def get_main_pagetitle(self):
         """
         Return the title of the main Mediawiki page

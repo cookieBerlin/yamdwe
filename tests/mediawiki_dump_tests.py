@@ -152,8 +152,8 @@ class EndToEndTest(TempDirTestCase):
         self.assertIn("Found 3 pages to export", out)
         self.assertIn("The XML dump contains no image files", out)
         self.assertTrue(out.rstrip().endswith("Done."))
-        self.assertIn("[[intern:zuerich_cafe]]", self.read(root, "pages", "intern", "zuerich_cafe.txt") +
-                      self.read(root, "pages", "intern", "old_page.txt"))
+        # the redirect page is written for the Dokuwiki pageredirect plugin
+        self.assertEqual(self.read(root, "pages", "intern", "old_page.txt"), "~~REDIRECT>intern:zuerich_cafe~~\n")
         changes = [line.split("\t") for line in self.read(root, "meta", "intern", "zuerich_cafe.changes").splitlines()]
         # the revision with hidden text is skipped, the hidden user and comment stay empty
         self.assertEqual([(c[2], c[4], c[5]) for c in changes], [("C", "bob", "New"), ("E", "", "")])

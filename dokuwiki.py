@@ -12,11 +12,13 @@ import wikicontent, mdcontent
 import simplemediawiki
 import names
 import mediawiki_namespaces
+import mediawiki_redirects
 from pmw2dw import pmw2dw_args, pmw2dw_converter
 
 class Exporter(object):
     def __init__(self, rootpath, template_replacements=None, link_mappings=None, mark_last_revision=False, namespace=None, deaccent=None,
-                 output_format="dokuwiki", markdown_marker=False, namespace_map=None, namespace_names="localized"):
+                 output_format="dokuwiki", markdown_marker=False, namespace_map=None, namespace_names="localized",
+                 redirects="plugin", redirect_words=()):
         """
         rootpath: root of the Dokuwiki installation
         template_replacements: optional path to a JSON file mapping MediaWiki template strings to replacements
@@ -31,12 +33,19 @@ class Exporter(object):
                        link prefixes are rewritten to the canonical ones before conversion (link_mappings win).
         namespace_names: "localized" or "canonical" names for pages in MediaWiki namespaces ('benutzer:alice' or
                          'user:alice'); links follow the same setting. Media always go to the 'file' namespace.
+        redirects: how MediaWiki redirect pages are written (see mediawiki_redirects.MODES): "plugin" for the
+                   Dokuwiki pageredirect plugin, "link" as a page with a link to the target, "skip" not at all
+        redirect_words: redirect magic words in addition to mediawiki_redirects.DEFAULT_WORDS, e.g. ['#UMLEITUNG']
         """
         set_namespaces(namespace_map, namespace_names)
         if namespace_map is not None:
             link_mappings = dict(namespace_map.link_mappings(), **(link_mappings or {}))
         if output_format not in OUTPUT_FORMATS:
             raise RuntimeError("Unknown output format '%s' (supported: %s)" % (output_format, ", ".join(OUTPUT_FORMATS)))
+        if redirects not in mediawiki_redirects.MODES:
+            raise RuntimeError("Unknown redirects mode '%s' (supported: %s)" % (redirects, ", ".join(mediawiki_redirects.MODES)))
+        self.redirects = redirects
+        self.redirect_words = mediawiki_redirects.RedirectWords(redirect_words)
         self.mark_last_revision = mark_last_revision
         self.output_format = output_format
         self.markdown_marker = markdown_marker
@@ -200,15 +209,6 @@ class Exporter(object):
         cleaned = self.page_ids.get(cleaned, cleaned)
         full_title = self.ns_prefix + cleaned
 
-        # Mediawiki pagenames can contain namespace :s, convert these to dokuwiki / paths on the filesystem (becoming : namespaces in dokuwiki).
-        # File names are encoded like Dokuwiki does it (fnencode setting), e.g. for non-ASCII names with deaccent=0.
-        subdir, pagename = os.path.split(names.encode_fn(full_title.replace(':','/')))
-        pagedir = os.path.join(self.pages, subdir)
-        metadir = os.path.join(self.meta, subdir)
-        atticdir = os.path.join(self.attic, subdir)
-        for d in pagedir, metadir, atticdir:
-            ensure_directory_exists(d)
-
         # Walk through the list of revisions, oldest first.
         # Revisions whose text was hidden in Mediawiki (revision deletion) have no content and are skipped,
         # importing them as empty pages would look like the page was blanked.
@@ -221,6 +221,22 @@ class Exporter(object):
         if not revisions:
             print("WARNING: Skipping page '%s', all revisions are hidden" % page['title'])
             return
+        current_target = self.redirect_words.target(revisions[-1]["*"])
+        if page.get("redirect") is not None and current_target is None:
+            print("WARNING: MediaWiki marks page '%s' as a redirect to '%s', but its text does not start with a known "
+                  "redirect word; add the word with --redirect_words" % (page['title'], page["redirect"]))
+        if current_target is not None and self.redirects == "skip":
+            print("Skipping redirect page '%s' (to '%s')" % (page['title'], current_target))
+            return
+
+        # Mediawiki pagenames can contain namespace :s, convert these to dokuwiki / paths on the filesystem (becoming : namespaces in dokuwiki).
+        # File names are encoded like Dokuwiki does it (fnencode setting), e.g. for non-ASCII names with deaccent=0.
+        subdir, pagename = os.path.split(names.encode_fn(full_title.replace(':','/')))
+        pagedir = os.path.join(self.pages, subdir)
+        metadir = os.path.join(self.meta, subdir)
+        atticdir = os.path.join(self.attic, subdir)
+        for d in pagedir, metadir, atticdir:
+            ensure_directory_exists(d)
         prev_size = 0
         for index, revision in enumerate(revisions):
             is_current = (index == len(revisions) - 1)
@@ -259,6 +275,13 @@ class Exporter(object):
     def _convert_content(self, title, full_title, text, timestamp):
         """ Convert the MediaWiki text of one revision to the output format """
         identifier = title + "/" + str(timestamp)
+        target = self.redirect_words.target(text)
+        if target is not None:
+            redirect = self._plugin_redirect(title, target)
+            if redirect is not None:
+                return (mdcontent.MARKDOWN_MARKER + "\n" if self.markdown_marker else "") + redirect
+            # converted like normal text, so special pages, files and non-ASCII ids are handled as in links
+            text = mediawiki_redirects.MOVED_TEXT % {"target": target.lstrip(":")}
         if self.output_format == "markdown":
             content = self.pmw2dw_conv.pre_process_markdown(text, identifier)
             content = mdcontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids)
@@ -271,6 +294,27 @@ class Exporter(object):
         else:
             print(f"{title} had no content, skipping!")
         return self.pmw2dw_conv.post_process(content)
+
+    def _plugin_redirect(self, title, target):
+        """
+        Page text of a redirect for the Dokuwiki pageredirect plugin, or None if the redirect is written as a link
+        (--redirects link or skip, or a target the plugin cannot redirect to: special pages and files).
+
+        The id is absolute, the plugin resolves ids without ':' relative to the current namespace. The anchor
+        is lowercased like Dokuwiki's heading ids, because the plugin puts it into the URL as it is.
+        In Markdown the plugin's '~~REDIRECT>id~~' would be strikethrough, so the '#redirect id' line is used.
+        """
+        if self.redirects != "plugin":
+            return None
+        if namespace_number(target) in (mediawiki_namespaces.SPECIAL, mediawiki_namespaces.MEDIA, mediawiki_namespaces.FILE):
+            print("WARNING: Redirect of page '%s' to '%s' is written as a link, the pageredirect plugin only redirects to pages" % (title, target))
+            return None
+        page_id = mdcontent.page_link(target.lstrip(":"), {"prefix": self.ns_prefix, "page_ids": self.page_ids})
+        page_id, sep, anchor = page_id.partition("#")
+        page_id += sep + anchor.lower()
+        if self.output_format == "markdown":
+            return "#redirect %s\n" % page_id
+        return "~~REDIRECT>%s~~\n" % page_id
 
     def _aggregate_changes(self, metadir, aggregate):
         """

@@ -22,6 +22,8 @@ NAMESPACES = {
     "14": {"id": 14, "*": "Kategorie", "canonical": "Category"},
 }
 ALIASES = [{"id": 6, "*": "Bild"}, {"id": 2, "*": "Benutzerin"}]
+MAGICWORDS = [{"name": "notoc", "aliases": ["__KEIN_INHALTSVERZEICHNIS__", "__NOTOC__"]},
+              {"name": "redirect", "aliases": ["#WEITERLEITUNG", "#UMLEITUNG", "#REDIRECT"]}]
 
 PAGES = [{"pageid": 1, "ns": 0, "title": "Main Page"}, {"pageid": 2, "ns": 0, "title": "Zürich Café"}]
 REVISIONS = {
@@ -63,6 +65,8 @@ class FakeMediaWiki(simplemediawiki.MediaWiki):
             siprop = query.get("siprop")
             if siprop == "namespaces|namespacealiases":
                 return {"query": {"namespaces": NAMESPACES, "namespacealiases": ALIASES}}
+            if siprop == "magicwords":
+                return {"query": {"magicwords": MAGICWORDS}}
             if siprop == "general":
                 return {"query": {"general": {"mainpage": "Main Page"}}}
             return {"query": {"general": {"generator": self.generator}}}

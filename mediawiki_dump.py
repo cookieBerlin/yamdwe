@@ -13,6 +13,9 @@ does not need to know where the pages came from:
     page = {"title": ..., "pageid": ..., "ns": ..., "revisions": [newest first, ...]}
     revision = {"timestamp", "user", "comment", "size", "*"}
 
+Pages whose current revision is a redirect also get "redirect": target title (from <redirect title=... />),
+which the exporter uses as a cross-check.
+
 Hidden parts of a revision (MediaWiki revision deletion) are marked like the API does it:
 no "*" plus "texthidden", no "user" plus "userhidden", no "comment" plus "commenthidden".
 
@@ -128,6 +131,10 @@ class DumpImporter(object):
             "ns": int(_text(element, "ns", "0") or 0),
             "pageid": int(_text(element, "id", "0") or 0),
         }
+        redirect = _child(element, "redirect")
+        if redirect is not None:
+            # MediaWiki marks pages whose current revision is a redirect (<redirect title="Target" />)
+            page["redirect"] = redirect.get("title", "")
         revisions = []
         for rev in _children(element, "revision"):
             revision = {"timestamp": _text(rev, "timestamp", "")}
@@ -193,6 +200,10 @@ class DumpImporter(object):
 
     def get_all_images(self):
         """ An XML dump does not contain the image files; use --partial_images to export images """
+        return []
+
+    def get_redirect_words(self):
+        """ An XML dump does not contain the localized redirect words (see mediawiki_redirects.DEFAULT_WORDS) """
         return []
 
 

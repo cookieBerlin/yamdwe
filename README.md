@@ -27,6 +27,7 @@ Mediawiki install to a Dokuwiki install.
     * [Changes to the imported history](#changes-to-the-imported-history)
     * [Target namespace](#target-namespace)
     * [Main page](#main-page)
+    * [Redirects](#redirects)
     * [Running the export](#running-the-export)
   * [Dokuwiki Plugin Features](#dokuwiki-plugin-features)
   * [Exporting users](#exporting-users)
@@ -44,6 +45,7 @@ Mediawiki install to a Dokuwiki install.
 * Can optionally export user accounts to the default dokuiwiki "basicauth" format (see below.)
 * Parses MediaWiki syntax using the [mwlib library](http://mwlib.readthedocs.org/en/latest/index.html) (as used by Wikipedia), so can convert most pages very cleanly - minimal manual cleanup.
 * Syntax support includes: tables, image embeds, code blocks.
+* Redirect pages become redirects for the Dokuwiki [pageredirect plugin](https://www.dokuwiki.org/plugin:pageredirect) (see [Redirects](#redirects)).
 * Uses the MediaWiki API to export pages and images, so a MediaWiki install can be exported remotely and without admin privileges (NB: Yamdwe does hit the API quite hard, so please do not export other people's wikis for fun. Or, at minimum, please read their Terms of Service first and comply by them.)
 * Supports logging in to Mediawiki to export, and also HTTP Basic Auth.
 
@@ -231,6 +233,27 @@ By default pages are imported into the root namespace. With `--namespace` all pa
 #### Main page
 
 The MediaWiki main page becomes the start page of the target namespace, e.g. `start` or with `--namespace intern` the page `intern:start`, and all links to it are rewritten. The start page name is read from the Dokuwiki setting `$conf['start']` (default `start`). If another MediaWiki page already gets that name, the main page keeps its converted name and yamdwe prints a warning. `--keep_main_page_name` keeps the converted name in any case.
+
+#### Redirects
+
+MediaWiki redirect pages (`#REDIRECT [[Target]]`) are written for the Dokuwiki [pageredirect plugin](https://www.dokuwiki.org/plugin:pageredirect), which has to be installed in the target wiki. Every revision is checked on its own, so a page that became a redirect keeps its older content in the history:
+
+* Dokuwiki syntax: `~~REDIRECT>intern:target~~`
+* Markdown: `#redirect intern:target` (the plugin's other form, because `~~...~~` is strikethrough in Markdown)
+
+The target id is absolute (the plugin resolves ids without `:` relative to the current namespace), with the `--namespace` prefix and the main page mapping like links. An anchor (`[[Target#Section]]`) is lowercased like Dokuwiki's heading ids. The plugin only redirects to pages: redirects to files and special pages are written as a link instead, with a warning.
+
+`--redirects` chooses how redirects are written:
+
+* `plugin` (default): for the pageredirect plugin, as above.
+* `link`: a page with the text "This page has moved to *target*." and a normal link; needs no plugin.
+* `skip`: pages whose current revision is a redirect are not exported. Older redirect revisions of other pages are written as a link.
+
+A page is a redirect if its text starts with a redirect word (case-insensitive), optionally `:`, and a link; text after the link (e.g. categories) is dropped. English `#REDIRECT` works in every wiki language. Through the API, yamdwe reads the wiki's own localized words. An XML dump does not contain them, so the words of some common languages are built in (German `#WEITERLEITUNG`, French `#REDIRECTION`, Spanish `#REDIRECCIÓN`, Italian `#RINVIA`, Dutch `#DOORVERWIJZING`, Finnish `#OHJAUS`); add others with `--redirect_words` (can be given several times):
+
+    yamdwe.py --redirect_words '#UMLEITUNG' dump.xml DOKUWIKI_ROOT_PATH
+
+A dump marks redirect pages, so yamdwe warns about pages that MediaWiki considers a redirect but whose text does not start with a known word.
 
 #### Running the export
 

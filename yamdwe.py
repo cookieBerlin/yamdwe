@@ -12,7 +12,7 @@ Copyright (C) 2014 Angus Gratton
 Licensed under New BSD License as described in the file LICENSE.
 """
 import argparse, sys, getpass, datetime, json
-import mediawiki, mediawiki_dump, mediawiki_images, mediawiki_templates, dokuwiki, wikicontent
+import mediawiki, mediawiki_dump, mediawiki_images, mediawiki_redirects, mediawiki_templates, dokuwiki, wikicontent
 
 def tolerant_output():
     """
@@ -54,7 +54,8 @@ def main():
         return
 
     exporter = dokuwiki.Exporter(args.dokuwiki, args.template_replacements, parse_link_mappings(args.link_mapping), args.mark_last_revision, args.namespace, args.deaccent,
-                                args.format, args.markdown_marker, importer.get_namespace_map(), args.namespace_names)
+                                args.format, args.markdown_marker, importer.get_namespace_map(), args.namespace_names,
+                                args.redirects, (args.redirect_words or []) + importer.get_redirect_words())
 
     # Set the wikicontent's definition of File: and Image: prefixes (varies by language settings)
     canonical_file, aliases = importer.get_file_namespaces()
@@ -161,6 +162,8 @@ arguments.add_argument('--markdown_marker', action="store_true", help="With --fo
 arguments.add_argument('--namespace_names', choices=["localized", "canonical"], default="localized", help="How pages in MediaWiki namespaces are named: 'localized' as in the wiki (e.g. 'benutzer:alice', default) or 'canonical' English names ('user:alice'). Links follow the same setting; media always go to the 'file' namespace")
 arguments.add_argument('--keep_main_page_name', action="store_true", help="Keep the converted name of the MediaWiki main page (default: it becomes the start page of the target namespace, e.g. 'intern:start', and links to it are rewritten)")
 arguments.add_argument('--deaccent', type=int, choices=[0, 1, 2], help="Override Dokuwiki's 'deaccent' setting for page names: 0 keep accents, 1 replace them (ü -> ue), 2 romanize (default: read from the Dokuwiki configuration)")
+arguments.add_argument('--redirects', choices=mediawiki_redirects.MODES, default="plugin", help="How MediaWiki redirect pages are written: 'plugin' for the Dokuwiki pageredirect plugin (default, https://www.dokuwiki.org/plugin:pageredirect), 'link' as a page with a link to the target, 'skip' not at all (pages whose current revision is a redirect are not exported)")
+arguments.add_argument('--redirect_words', metavar='WORD', action='append', help="Another redirect magic word of the wiki's language, e.g. '#UMLEITUNG' (can be given several times). English #REDIRECT and the words of some common languages are known; with the API the wiki's own words are read automatically")
 arguments.add_argument('--dump_namespaces', metavar='NUMBERS', default="0", help="With an XML dump: comma separated MediaWiki namespace numbers to import (default: 0, the main namespace, like the API export)")
 arguments.add_argument('--query_delay', default=0, type=float, help="Sleep this amount of seconds between queries to mediawiki")
 arguments.add_argument('mediawiki', metavar='MEDIAWIKI_SOURCE', help="URL of mediawiki's api.php file (something like http://mysite/wiki/api.php), or a MediaWiki XML dump file (.xml, .xml.gz or .xml.bz2, created with 'php maintenance/dumpBackup.php --full')")

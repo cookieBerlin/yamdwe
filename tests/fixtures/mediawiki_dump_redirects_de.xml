@@ -1,0 +1,118 @@
+<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/" version="0.11" xml:lang="de">
+  <!-- Handwritten test dump of a German wiki with redirect pages in several forms -->
+  <siteinfo>
+    <sitename>Testwiki</sitename>
+    <base>https://wiki.example.org/index.php/Hauptseite</base>
+    <generator>MediaWiki 1.39.5</generator>
+    <case>first-letter</case>
+    <namespaces>
+      <namespace key="-2" case="first-letter">Medium</namespace>
+      <namespace key="-1" case="first-letter">Spezial</namespace>
+      <namespace key="0" case="first-letter" />
+      <namespace key="6" case="first-letter">Datei</namespace>
+      <namespace key="14" case="first-letter">Kategorie</namespace>
+    </namespaces>
+  </siteinfo>
+  <page>
+    <title>Hauptseite</title>
+    <ns>0</ns>
+    <id>1</id>
+    <revision>
+      <id>10</id>
+      <timestamp>2020-01-01T10:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment>First version</comment>
+      <text xml:space="preserve"># A numbered list
+# is not a redirect
+
+#REDIRECT [[Über uns]] later in the text is not a redirect either.</text>
+    </revision>
+  </page>
+  <page>
+    <title>Über uns</title>
+    <ns>0</ns>
+    <id>2</id>
+    <revision>
+      <id>20</id>
+      <timestamp>2020-01-02T10:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment>About us</comment>
+      <text xml:space="preserve">== Kontakt ==
+Write to us.</text>
+    </revision>
+  </page>
+  <page>
+    <title>Alte Seite</title>
+    <ns>0</ns>
+    <id>3</id>
+    <redirect title="Über uns" />
+    <revision>
+      <id>30</id>
+      <timestamp>2020-01-03T10:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment>Old content</comment>
+      <text xml:space="preserve">Some old content.</text>
+    </revision>
+    <revision>
+      <id>31</id>
+      <timestamp>2020-01-04T10:00:00Z</timestamp>
+      <contributor><username>Bob</username><id>3</id></contributor>
+      <comment>Moved to Über uns</comment>
+      <text xml:space="preserve">#WEITERLEITUNG [[Über uns#Kontakt]]
+
+[[Kategorie:Alt]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Startseite</title>
+    <ns>0</ns>
+    <id>4</id>
+    <redirect title="Hauptseite" />
+    <revision>
+      <id>40</id>
+      <timestamp>2020-01-05T10:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment>Redirect to the main page</comment>
+      <text xml:space="preserve">  #redirect:[[Hauptseite|the main page]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Logo</title>
+    <ns>0</ns>
+    <id>5</id>
+    <redirect title="Datei:Logo.png" />
+    <revision>
+      <id>50</id>
+      <timestamp>2020-01-06T10:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment>Redirect to a file</comment>
+      <text xml:space="preserve">#WEITERLEITUNG [[Datei:Logo.png]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Änderungen</title>
+    <ns>0</ns>
+    <id>6</id>
+    <redirect title="Spezial:Letzte Änderungen" />
+    <revision>
+      <id>60</id>
+      <timestamp>2020-01-07T10:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment>Redirect to a special page</comment>
+      <text xml:space="preserve">#REDIRECT[[Spezial:Letzte Änderungen]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Umleitung</title>
+    <ns>0</ns>
+    <id>7</id>
+    <redirect title="Über uns" />
+    <revision>
+      <id>70</id>
+      <timestamp>2020-01-08T10:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment>Redirect with a word that is not built in</comment>
+      <text xml:space="preserve">#UMLEITUNG [[Über uns]]</text>
+    </revision>
+  </page>
+</mediawiki>

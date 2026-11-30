@@ -27,6 +27,7 @@ CANONICAL = {
 CORE_ALIASES = {"Image": 6, "Image talk": 7}
 
 MEDIA = -2
+SPECIAL = -1
 FILE = 6
 CATEGORY = 14
 # namespaces whose localized link prefixes are rewritten to the canonical ones before conversion,
