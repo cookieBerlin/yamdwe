@@ -249,6 +249,8 @@ The target id is absolute (the plugin resolves ids without `:` relative to the c
 * `link`: a page with the text "This page has moved to *target*." and a normal link; needs no plugin.
 * `skip`: pages whose current revision is a redirect are not exported. Older redirect revisions of other pages are written as a link.
 
+**Note on access control:** the pageredirect plugin redirects before Dokuwiki checks read access. A visitor without read access to a redirect page (e.g. a guest opening `intern:old_page`) is still sent on to the target. They see "Permission denied" there and none of the content, but they learn the target page's name and anchor. If page names in a protected namespace must stay hidden, use `--redirects link`: the "moved to" page is protected by the ACL like any other page. (Checked with pageredirect 2024-03-01 on Dokuwiki 2026-07-14c.)
+
 A page is a redirect if its text starts with a redirect word (case-insensitive), optionally `:`, and a link; text after the link (e.g. categories) is dropped. English `#REDIRECT` works in every wiki language. Through the API, yamdwe reads the wiki's own localized words. An XML dump does not contain them, so the words of some common languages are built in (German `#WEITERLEITUNG`, French `#REDIRECTION`, Spanish `#REDIRECCIÓN`, Italian `#RINVIA`, Dutch `#DOORVERWIJZING`, Finnish `#OHJAUS`); add others with `--redirect_words` (can be given several times):
 
     yamdwe.py --redirect_words '#UMLEITUNG' dump.xml DOKUWIKI_ROOT_PATH

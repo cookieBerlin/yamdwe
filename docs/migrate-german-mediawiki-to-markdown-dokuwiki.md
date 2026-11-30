@@ -45,7 +45,7 @@ Only one archive moves from the source host to the target host. The paths `/var/
 2. Prepare DokuWiki **before** the import, because yamdwe reads the settings from the target's `conf/` directory:
 
    * Install the commonmark plugin with the extension manager. The release archive includes its PHP dependencies (`vendor/`).
-   * Install the [pageredirect plugin](https://www.dokuwiki.org/plugin:pageredirect) with the extension manager, for the redirect pages (`#WEITERLEITUNG`).
+   * Install the [pageredirect plugin](https://www.dokuwiki.org/plugin:pageredirect) with the extension manager, for the redirect pages (`#WEITERLEITUNG`). It also redirects guests from `intern:` redirect pages to their targets. They don't see the content, only the target's name; see the note in [Redirects](../README.md#redirects). To avoid this, skip the plugin and add `--redirects link` to the import command.
    * In the configuration manager:
      * Turn on the commonmark setting `force_commonmark`, so all pages are read as Markdown. If it stays off, add `--markdown_marker` to the import command below.
      * Set "How to clean pagenames" (`deaccent`) to **off** (`$conf['deaccent'] = 0;` in `conf/local.php`) to keep umlauts in page names. Changing it after the import breaks the links, because DokuWiki then looks for the pages under other names. See [Page names](../README.md#page-names).
@@ -98,6 +98,6 @@ Only one archive moves from the source host to the target host. The paths `/var/
 
          php /var/www/dokuwiki/bin/indexer.php -c
 
-   * Check a few pages: the history of a page with several revisions, an image with old versions, a page with umlauts in its name, a redirect page, and that `intern:` is hidden when you are logged out.
+   * Check a few pages: the history of a page with several revisions, an image with old versions, a page with umlauts in its name, a redirect page (and, logged out, that it ends on "Permission denied"), and that `intern:` is hidden when you are logged out.
    * Create the accounts of the `member` users (user manager); they are not migrated.
    * Later, single pages can be made public by moving them out of `intern:` with the [move plugin](https://www.dokuwiki.org/plugin:move), which keeps their history.
