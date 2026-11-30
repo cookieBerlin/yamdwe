@@ -172,7 +172,26 @@ def convert(link, context, trailing_newline):
     postalign = " " if link.align in [ "center", "left" ] else ""
     target = canonicalise_file_namespace(link.target)
     target = convert_internal_link(target, context)
+    caption = media_title(link)
+    if caption:
+        return "{{%s%s%s%s|%s}}" % (prealign, target, suffix, postalign, caption)
     return "{{%s%s%s%s}}" % (prealign, target, suffix, postalign)
+
+def plain_text(node):
+    """ The text of a parse node without markup; links without a label give their target """
+    if isinstance(node, Text):
+        return node.caption
+    if isinstance(node, Link) and not node.children:
+        return node.target
+    return "".join(plain_text(child) for child in node.children)
+
+def media_title(link):
+    """
+    The caption of an image or file link as a Dokuwiki media title: plain text, because Dokuwiki does not
+    parse markup there, without '|' and '}}', which would end the title
+    """
+    title = re.sub(r"\s+", " ", "".join(plain_text(child) for child in link.children)).strip()
+    return title.replace("|", "/").replace("}}", "} }")
 
 @visitor.when(ArticleLink)
 def convert(link, context, trailing_newline):

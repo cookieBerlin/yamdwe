@@ -155,7 +155,7 @@ class LocalizedExportTest(unittest.TestCase):
                 self.setUp()
                 self.export(lang)
                 start = self.read("intern", "start.txt")
-                self.assertIn("{{intern:file:logo.png?100}}", start)
+                self.assertIn("{{intern:file:logo.png?100|Logo}}", start)
                 self.assertIn("{{intern:file:plan.pdf|Plan}}", start)
                 self.assertIn("[[intern:%s:alice|Alice]]" % user_ns, start)
                 self.assertNotIn("Test", start)

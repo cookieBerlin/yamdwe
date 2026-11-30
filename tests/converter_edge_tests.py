@@ -167,12 +167,26 @@ class WikicontentEdgeTest(unittest.TestCase):
             ("<p>para one</p>", "para one\n"),
             ("a <big>big</big> b", "a **big** b"),
             ("[[File:A.png|50x20px]]", "{{file:a.png?50x20}}"),
-            ("<gallery>\nFile:A.png\nFile:B.png|cap\n</gallery>", "{{file:a.png?160}}{{file:b.png?160}}"),
+            ("<gallery>\nFile:A.png\nFile:B.png|cap\n</gallery>", "{{file:a.png?160}}{{file:b.png?160|cap}}"),
             ("[[User:Alice]]", "[[user:alice]]"),
             ("text <pre>code</pre> more", "text <code>code</code> more"),
             ("a<br/>b", "a\nb"),
             ("a <hr/> b", "a <hr/> b"),
             ("[[:File:A.png]]", "{{file:a.png}}"),
+        ]
+        for text, expected in cases:
+            with self.subTest(text=text):
+                self.assertEqual(self.convert(text)[0], expected)
+
+    def test_image_captions(self):
+        # Dokuwiki does not parse markup in media titles: the caption is plain text, '|' and '}}' would end it
+        cases = [
+            ("[[File:A.png]]", "{{file:a.png}}"),
+            ("[[File:A.png|100px|picture]]", "{{file:a.png?100|picture}}"),
+            ("[[File:A.png|thumb|right|A ''nice''   caption]]", "{{ file:a.png|A nice caption}}"),
+            ("[[File:A.png|center|see [[Main Page]] and [[B|the b page]]]]", "{{ file:a.png |see Main Page and the b page}}"),
+            ("[[File:A.png|a}}b]]", "{{file:a.png|a} }b}}"),
+            ("<gallery>\nFile:A.png|cap ''x''\n</gallery>", "{{file:a.png?160|cap x}}"),
         ]
         for text, expected in cases:
             with self.subTest(text=text):
