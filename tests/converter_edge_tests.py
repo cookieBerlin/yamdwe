@@ -172,7 +172,7 @@ class WikicontentEdgeTest(unittest.TestCase):
             ("text <pre>code</pre> more", "text <code>code</code> more"),
             ("a<br/>b", "a\nb"),
             ("a <hr/> b", "a <hr/> b"),
-            ("[[:File:A.png]]", "{{file:a.png}}"),
+            ("[[:File:A.png]]", "{{file:a.png?linkonly}}"),
         ]
         for text, expected in cases:
             with self.subTest(text=text):
@@ -187,6 +187,18 @@ class WikicontentEdgeTest(unittest.TestCase):
             ("[[File:A.png|center|see [[Main Page]] and [[B|the b page]]]]", "{{ file:a.png |see Main Page and the b page}}"),
             ("[[File:A.png|a}}b]]", "{{file:a.png|a} }b}}"),
             ("<gallery>\nFile:A.png|cap ''x''\n</gallery>", "{{file:a.png?160|cap x}}"),
+        ]
+        for text, expected in cases:
+            with self.subTest(text=text):
+                self.assertEqual(self.convert(text)[0], expected)
+
+    def test_file_links(self):
+        # links to files are links (?linkonly), not embedded images, like in MediaWiki and the Markdown output
+        cases = [
+            ("[[:File:A.png|the ''file'']]", "{{file:a.png?linkonly|the file}}"),
+            ("[[Media:Plan.pdf]]", "{{file:plan.pdf?linkonly}}"),
+            ("[[Media:Plan.pdf|Plan]]", "{{file:plan.pdf?linkonly|Plan}}"),
+            ("[[File:A.png]]", "{{file:a.png}}"),  # embedded
         ]
         for text, expected in cases:
             with self.subTest(text=text):

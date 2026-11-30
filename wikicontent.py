@@ -209,13 +209,14 @@ def convert(link, context, trailing_newline):
 
 @visitor.when(NamespaceLink)
 def convert(link, context, trailing_newline):
-    if is_file_namespace(link.target): # is a link to a file or image
+    if is_file_namespace(link.target):
+        # [[:File:Logo.png]] or [[Media:Plan.pdf|Plan]]: a link to the file, not an embedded image
+        # (embedded images are ImageLinks), so '?linkonly' like in the Markdown output
         filename = context["namespace_prefix"] + dokuwiki.make_dokuwiki_pagename(canonicalise_file_namespace(link.target))
-        caption = convert_children(link, context).strip()
-        if len(caption) > 0:
-            return u"{{%s|%s}}" % (filename, caption)
-        else:
-            return u"{{%s}}" % filename
+        caption = media_title(link)
+        if caption:
+            return u"{{%s?linkonly|%s}}" % (filename, caption)
+        return u"{{%s?linkonly}}" % filename
 
     # links into other namespaces ([[User:Alice]], localized [[Benutzer:Alice]]) are page links,
     # except special pages, which do not exist in Dokuwiki

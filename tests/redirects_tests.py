@@ -123,7 +123,7 @@ class RedirectExportTest(unittest.TestCase):
         self.assertEqual(self.page("alte_seite"), "~~REDIRECT>intern:ueber_uns#kontakt~~\n")
         self.assertEqual(self.page("startseite"), "~~REDIRECT>intern:start~~\n")
         self.assertEqual(self.page("umleitung"), "~~REDIRECT>intern:ueber_uns~~\n")
-        self.assertEqual(self.page("logo"), "This page has moved to {{intern:file:logo.png|Datei:Logo.png}}.")
+        self.assertEqual(self.page("logo"), "This page has moved to {{intern:file:logo.png?linkonly|Datei:Logo.png}}.")
         self.assertNotIn("MediaWiki marks page", out)
         # the size in the history is the size of the written redirect
         changes = self.path("meta", "intern", "alte_seite.changes")
