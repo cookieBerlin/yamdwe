@@ -114,6 +114,8 @@ def _convert(title, content, namespace_prefix, page_ids, file_namespace, flavor)
 # Text in which no wiki syntax counts is hidden from these rewrites
 _VERBATIM = re.compile(r"<!--.*?(?:-->|\Z)|<(nowiki|pre|source|syntaxhighlight|math|chem|ce)\b[^>]*?(?:/>|>.*?(?:</\1\s*>|\Z))",
                        re.IGNORECASE | re.DOTALL)
+# a <pre> with its end tag, or written as <pre/>
+_CLOSED_PRE = re.compile(r"</pre\s*>\Z|\A<pre\b[^>]*/>\Z", re.IGNORECASE)
 _TABLE_START = re.compile(r"^([ \t]*\{\|)-+")
 _ROW_WITH_CELLS = re.compile(r"^([ \t]*\|-+)[ \t]*([|!].*)$")
 # '||a||b' at the start of a line is the cell 'a' and the cell 'b' for MediaWiki ('||}' is the cell '}'),
@@ -133,11 +135,16 @@ def fix_pandoc_input(text):
       Pandoc fails -> they are kept as the row's cells on their own line ('|-' and '||a||b')
     - a table that is not closed until the end of the text: MediaWiki closes it, Pandoc fails -> '|}' added
     - empty headings ('===  ==='), which Pandoc writes as '###' -> '=== … ==='
+    - a <pre> that is not closed until the end of the text (also one closed with '<pre/>' by mistake):
+      Pandoc fails -> '</pre>' added at the end, the rest of the text is preformatted
     """
     hidden = []
 
     def hide(match):
-        hidden.append(match.group(0))
+        part = match.group(0)
+        if (match.group(1) or "").lower() == "pre" and not _CLOSED_PRE.search(part):
+            part += "</pre>"
+        hidden.append(part)
         return "\0%d\0" % (len(hidden) - 1)
 
     text = _VERBATIM.sub(hide, text)

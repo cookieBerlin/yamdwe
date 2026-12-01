@@ -416,7 +416,7 @@ class PandocInputTest(unittest.TestCase):
             self.assertEqual(mdcontent.fix_pandoc_input(text), text)
 
     def test_unclosed_verbatim_and_table(self):
-        self.assertEqual(mdcontent.fix_pandoc_input("{|\n|-\nx\n| a\n<pre>\n{|-"), "\nx\n{|\n|-\n| a\n<pre>\n{|-\n|}")
+        self.assertEqual(mdcontent.fix_pandoc_input("{|\n|-\nx\n| a\n<pre>\n{|-"), "\nx\n{|\n|-\n| a\n<pre>\n{|-</pre>\n|}")
         self.assertEqual(mdcontent.fix_pandoc_input("{|<math/>\nx\n<!-- open"), "\nx\n<!-- open\n{|<math/>\n|}")
 
 
@@ -433,6 +433,18 @@ class EmptyHeadingTest(unittest.TestCase):
     def test_not_empty(self):
         # MediaWiki reads '====' as a heading '==' of level 1, and '=== ==' as '=' of level 2
         for text in ("====", "=== ==", "== x ==", "======= =======", "<pre>\n==  ==\n</pre>", " ==  =="):
+            self.assertEqual(mdcontent.fix_pandoc_input(text), text)
+
+
+class UnclosedPreTest(unittest.TestCase):
+    def test_closed_at_the_end(self):
+        # also when closed with '<pre/>' by mistake: the rest of the text is preformatted
+        self.assertEqual(mdcontent.fix_pandoc_input("a\n<pre>\ncode\n<pre/>\n* x"), "a\n<pre>\ncode\n<pre/>\n* x</pre>")
+        self.assertEqual(convert("a\n<PRE>\ncode\n* x").strip(), "a\n\n```\ncode\n* x\n```")
+        self.assertEqual(mdcontent.fix_pandoc_input("{|\n| a\n<pre>\nx"), "{|\n| a\n<pre>\nx</pre>\n|}")
+
+    def test_unchanged(self):
+        for text in ("<pre>x</pre>", "<pre class='a'>x</PRE >", "<pre/>\ntext", "<pre />", "<nowiki><pre></nowiki>", "<!-- <pre> -->"):
             self.assertEqual(mdcontent.fix_pandoc_input(text), text)
 
 
