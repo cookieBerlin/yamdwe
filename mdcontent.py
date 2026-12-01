@@ -126,6 +126,13 @@ _EMPTY_HEADING = re.compile(r"^(={1,6})[ \t]+\1[ \t]*$", re.MULTILINE)
 EMPTY_HEADING_TEXT = "…"
 # '{{msgnw:Name}}' shows the source of a template as text (no nested calls, they would be in the source)
 _MSGNW = re.compile(r"\{\{[ \t]*msgnw:[^{}]*\}\}", re.IGNORECASE)
+# HTML headings (MediaWiki shows them like '== x ==' headings) and quotes
+_HTML_HEADING = re.compile(r"[ \t]*<h([1-6])\b[^>]*>([^\n]*?)</h\1\s*>[ \t]*", re.IGNORECASE)
+_HTML_QUOTE = re.compile(r"<q\b[^>]*>([^\n]*?)</q\s*>", re.IGNORECASE)
+# MediaWiki's block level tags (Parser::doBlockLevels): a line with one of them is never preformatted,
+# and after an opening one (without a closing one in the same line) indented lines are not either
+_BLOCK_OPEN = re.compile(r"<(?:table|h[1-6]|pre|tr|p|ul|ol|dl|li)\b|</(?:tr|td|th)\b", re.IGNORECASE)
+_BLOCK_CLOSE = re.compile(r"</(?:table|h[1-6]|pre|p|li|ul|ol|dl)\b|<(?:td|th|hr)\b|</?(?:blockquote|div|center)\b", re.IGNORECASE)
 # the attribute that marks header cells outside of the header row ('!' in a body row) for the AST
 HEADER_CELL_ATTRIBUTE = ("yamdwe", "th")
 # the tags of HTML tables
@@ -146,6 +153,10 @@ def fix_pandoc_input(text):
     - '{{msgnw:Name}}' (the template source as text): Pandoc drops it like a template -> kept as text
     - HTML tables ('<table><tr><td>'): Pandoc drops their structure and keeps only the cell texts ->
       written as MediaWiki tables (see html_tables)
+    - HTML headings ('<h2>x</h2>'): Pandoc keeps only the text -> '== x ==' (outside of tables)
+    - '<q>x</q>': Pandoc drops the quotes the browser shows -> '"x"'
+    - indented lines that MediaWiki does not preformat because of a block level tag ('  <div>', or
+      text after a '<p>' line): Pandoc makes them code -> the indentation is removed
     - header cells ('!') outside of the header row: Pandoc makes them normal cells -> marked with the
       attribute HEADER_CELL_ATTRIBUTE, the table is written in DokuWiki syntax with '^'
     - '{{...}}' with a name that is no valid title (LaTeX '{{\\x{a}}}'): MediaWiki shows it as text,
@@ -164,6 +175,9 @@ def fix_pandoc_input(text):
     text = _MSGNW.sub(lambda m: "<nowiki>%s</nowiki>" % m.group(0), text)
     text = _invalid_calls_as_text(text)
     text = html_tables(text)
+    text = _HTML_QUOTE.sub(lambda m: '"%s"' % m.group(1), text)
+    text = _html_headings(text)
+    text = _unindent_block_lines(text)
     text = _EMPTY_HEADING.sub(lambda m: "%s %s %s" % (m.group(1), EMPTY_HEADING_TEXT, m.group(1)), text)
     text = _move_stray_table_lines(text)
     text = _mark_header_cells(text)
@@ -192,6 +206,37 @@ def _table_line(line, depth):
         if stripped.startswith(prefix):
             return kind
     return None
+
+
+def _html_headings(text):
+    """ '<h2>x</h2>' -> '== x ==' on a line of its own, outside of tables (a heading would break the cell) """
+    lines, depth = [], 0
+    for line in text.split("\n"):
+        kind = _table_line(line, depth)
+        depth += 1 if kind == "start" else -1 if kind == "end" else 0
+        if not depth and kind is None:
+            line = _HTML_HEADING.sub(lambda m: "\n%s %s %s\n" % ("=" * int(m.group(1)), m.group(2).strip(), "=" * int(m.group(1))), line)
+            line = "\n".join(part for part in line.split("\n") if part.strip()) if "\n" in line else line
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def _unindent_block_lines(text):
+    """ MediaWiki's rule for preformatted lines with block level tags (see fix_pandoc_input) """
+    lines, depth, in_block = [], 0, False
+    for line in text.split("\n"):
+        kind = _table_line(line, depth)
+        depth += 1 if kind == "start" else -1 if kind == "end" else 0
+        if kind is not None:
+            # MediaWiki writes table syntax as <table>, <tr>, <td> ... before this rule
+            in_block = {"start": True, "row": True, "end": False, "cell": False, "header": False}.get(kind, in_block)
+        elif _BLOCK_OPEN.search(line) or _BLOCK_CLOSE.search(line):
+            in_block = not _BLOCK_CLOSE.search(line)
+            line = line.lstrip(" \t")
+        elif in_block and line.strip():
+            line = line.lstrip(" \t")
+        lines.append(line)
+    return "\n".join(lines)
 
 
 def _mark_header_cells(text):

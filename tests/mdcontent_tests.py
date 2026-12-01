@@ -481,6 +481,30 @@ class HtmlTableTest(unittest.TestCase):
             self.assertEqual(mdcontent.fix_pandoc_input(text), text)
 
 
+class HtmlBlockTest(unittest.TestCase):
+    def test_headings(self):
+        self.assertEqual(mdcontent.fix_pandoc_input('Intro <h2 id="x">Title</h2><p>Para</p>\n  <H3 style="m">Sub</h3>'),
+                         "Intro\n== Title ==\n<p>Para</p>\n=== Sub ===")
+        self.assertEqual(convert("<h1>A</h1>\n<h2> </h2>").strip(), "# A\n\n## …")
+
+    def test_headings_in_tables_unchanged(self):
+        text = "{|\n| <h2>x</h2>\n|}"
+        self.assertEqual(mdcontent.fix_pandoc_input(text), text)
+
+    def test_quotes(self):
+        self.assertEqual(convert("say <q cite='x'>hi</q>").strip(), 'say "hi"')
+
+    def test_indented_lines_after_block_tags(self):
+        text = "<div>\n  <p style='x'>\n    text\n  </p>\n</div>\n  pre"
+        self.assertEqual(mdcontent.fix_pandoc_input(text), "<div>\n<p style='x'>\ntext\n</p>\n</div>\n  pre")
+        self.assertEqual(convert(text).strip(), "text\n\n`\xa0pre`")
+
+    def test_indented_lines_in_tables(self):
+        # like MediaWiki: after '{|' and '|-' indented lines are not preformatted, after a cell they are
+        text = "{|\n  x\n|-\n  y\n| a\n  b\n|}"
+        self.assertEqual(mdcontent.fix_pandoc_input(text), "\nx\ny\n{|\n|-\n| a\n  b\n|}")
+
+
 class HeaderCellTest(unittest.TestCase):
     def test_marked_outside_of_the_header_row(self):
         text = "{|\n! A !! B\n|-\n! h\n| x\n|-\n| y || z\n|}"
