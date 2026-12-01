@@ -448,6 +448,17 @@ class UnclosedPreTest(unittest.TestCase):
             self.assertEqual(mdcontent.fix_pandoc_input(text), text)
 
 
+class MsgnwTest(unittest.TestCase):
+    def test_kept_as_text(self):
+        self.assertEqual(mdcontent.fix_pandoc_input("a {{MSGNW:Foo}} {{ msgnw:bar|x}}"),
+                         "a <nowiki>{{MSGNW:Foo}}</nowiki> <nowiki>{{ msgnw:bar|x}}</nowiki>")
+        self.assertEqual(convert("a {{msgnw:Foo}} b").strip(), "a \\{\\{msgnw\\:Foo\\}\\} b")
+
+    def test_unchanged(self):
+        for text in ("{{Foo}}", "<nowiki>{{msgnw:Foo}}</nowiki>", "<!-- {{msgnw:Foo}} -->"):
+            self.assertEqual(mdcontent.fix_pandoc_input(text), text)
+
+
 class HtmlTableTest(unittest.TestCase):
     def test_mediawiki_table(self):
         text = ("Text <TABLE border=1 width=100%><tr><td>\n  '''A'''\n</td><td class=\"x\">B</td></tr>\n"

@@ -124,6 +124,8 @@ _DOUBLE_BAR_CELL = re.compile(r"^([ \t]*)\|\|")
 # a heading with only spaces between the '=': MediaWiki shows an empty heading, it gets a placeholder
 _EMPTY_HEADING = re.compile(r"^(={1,6})[ \t]+\1[ \t]*$", re.MULTILINE)
 EMPTY_HEADING_TEXT = "…"
+# '{{msgnw:Name}}' shows the source of a template as text (no nested calls, they would be in the source)
+_MSGNW = re.compile(r"\{\{[ \t]*msgnw:[^{}]*\}\}", re.IGNORECASE)
 # the tags of HTML tables
 _HTML_TABLE_TAG = re.compile(r"<(/?)(table|caption|thead|tbody|tfoot|tr|td|th)\b((?:[^>\"']|\"[^\"]*\"|'[^']*')*?)/?>", re.IGNORECASE)
 
@@ -139,6 +141,7 @@ def fix_pandoc_input(text):
     - empty headings ('===  ==='), which Pandoc writes as '###' -> '=== … ==='
     - a <pre> that is not closed until the end of the text (also one closed with '<pre/>' by mistake):
       Pandoc fails -> '</pre>' added at the end, the rest of the text is preformatted
+    - '{{msgnw:Name}}' (the template source as text): Pandoc drops it like a template -> kept as text
     - HTML tables ('<table><tr><td>'): Pandoc drops their structure and keeps only the cell texts ->
       written as MediaWiki tables (see html_tables)
     """
@@ -152,6 +155,7 @@ def fix_pandoc_input(text):
         return "\0%d\0" % (len(hidden) - 1)
 
     text = _VERBATIM.sub(hide, text)
+    text = _MSGNW.sub(lambda m: "<nowiki>%s</nowiki>" % m.group(0), text)
     text = html_tables(text)
     text = _EMPTY_HEADING.sub(lambda m: "%s %s %s" % (m.group(1), EMPTY_HEADING_TEXT, m.group(1)), text)
     text = _move_stray_table_lines(text)
