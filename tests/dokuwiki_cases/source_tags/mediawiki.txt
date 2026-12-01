@@ -9,3 +9,5 @@ def hello(name):
 <source>
 <nowiki>kept</nowiki> as it is
 </source>
+
+<syntaxhighlight lang="sh">ls -l</syntaxhighlight>

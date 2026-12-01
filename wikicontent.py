@@ -6,7 +6,7 @@ Uses mwlib to parse the Mediawiki markup.
 Copyright (C) 2014 Angus Gratton
 Licensed under New BSD License as described in the file LICENSE.
 """
-import re, dokuwiki, mathjax, visitor
+import re, code_languages, dokuwiki, mathjax, visitor
 from mwlib.parser import *
 from mwlib.parser.refine import uparser
 
@@ -309,7 +309,7 @@ def convert(tag, context, trailing_newline):
         # <source> and <syntaxhighlight> (mwlib reads both as 'source'): a DokuWiki code block with the
         # language for highlighting. mwlib drops the 'inline' attribute, so it is always a block (like
         # Pandoc's Markdown output)
-        lang = re.sub(r"[^a-z0-9_+#-]", "", ((tag.vlist or {}).get("lang") or "").lower())
+        lang = code_languages.dokuwiki_name(re.sub(r"[^a-z0-9_+#-]", "", ((tag.vlist or {}).get("lang") or "").lower()))
         code = convert_code_children(tag, context).strip("\n")
         # MediaWiki shows <nowiki> inside a code block as it is
         code = re.sub(r"<__yamdwe_nowiki>([0-9]+)</__yamdwe_nowiki>", lambda m: context["nowiki_plaintext"][int(m.group(1))], code)

@@ -23,7 +23,7 @@ import json, os, re, subprocess
 
 from pandocfilters import walk, stringify, Link, Image, Str, Strong, Para, RawInline, RawBlock
 
-import dokuwiki, mathjax
+import code_languages, dokuwiki, mathjax
 
 MIN_PANDOC_VERSION = (3, 1)
 MARKDOWN_MARKER = "<!DOCTYPE markdown>"
@@ -504,7 +504,6 @@ MARKDOWN_PUNCTUATION = re.compile(r"([!-/:-@\[-`{-~])")
 KEEP_HTML = {"<sub>", "</sub>", "<sup>", "</sup>", "<del>", "</del>"}
 REPLACE_HTML = {"<s>": "<del>", "</s>": "</del>", "<strike>": "<del>", "</strike>": "</del>"}
 # info strings of fenced code blocks that the commonmark plugin treats specially
-CODE_INFO_MAP = {"html": "html5", "dokuwiki": "text", "nowiki": "text"}
 
 
 def _unformatted(text, original=None):
@@ -610,7 +609,7 @@ def _fenced_code(attr, code, keep_info=False):
     fence = "`" * (longest + 1)
     info = attr[1][0] if attr[1] else ""
     if not keep_info:
-        info = CODE_INFO_MAP.get(info.lower(), info)
+        info = code_languages.dokuwiki_name(info)
     return RawBlock("markdown", "%s%s\n%s\n%s" % (fence, info, code, fence))
 
 

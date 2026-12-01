@@ -16,3 +16,6 @@ echo $HOME
 </code>
 
 
+<code bash>
+ls -l
+</code>

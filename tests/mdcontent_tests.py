@@ -481,6 +481,13 @@ class HtmlTableTest(unittest.TestCase):
             self.assertEqual(mdcontent.fix_pandoc_input(text), text)
 
 
+class CodeLanguageTest(unittest.TestCase):
+    def test_mapped(self):
+        self.assertEqual(convert('<source lang="C++">int x;</source>').strip(), "```cpp\nint x;\n```")
+        self.assertEqual(convert('<syntaxhighlight lang="sh">ls</syntaxhighlight>').strip(), "```bash\nls\n```")
+        self.assertEqual(convert('<source lang="dns">x</source>').strip(), "```dns\nx\n```")
+
+
 class ExporterMarkdownTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory(dir=HERE, prefix=".test-")
