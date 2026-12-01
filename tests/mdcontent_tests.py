@@ -401,6 +401,22 @@ class PandocInputTest(unittest.TestCase):
         self.assertEqual(mdcontent.fix_pandoc_input("{|<math/>\nx\n<!-- open"), "\nx\n<!-- open\n{|<math/>")
 
 
+class EmptyHeadingTest(unittest.TestCase):
+    def test_placeholder(self):
+        self.assertEqual(convert("==  ==\ntext").strip(), "## …\n\ntext")
+        self.assertEqual(convert_cm("= =\ntext").strip(), "# …\n\ntext")
+        self.assertEqual(mdcontent.fix_pandoc_input("===\t===  \n====== ======"), "=== … ===\n====== … ======")
+
+    def test_in_table_row(self):
+        source = '{| class="wikitable"\n! A\n|-\n===  ===\n| x\n|}'
+        self.assertEqual(convert(source).strip(), "### …\n\n| A   |\n|-----|\n| x   |")
+
+    def test_not_empty(self):
+        # MediaWiki reads '====' as a heading '==' of level 1, and '=== ==' as '=' of level 2
+        for text in ("====", "=== ==", "== x ==", "======= =======", "<pre>\n==  ==\n</pre>", " ==  =="):
+            self.assertEqual(mdcontent.fix_pandoc_input(text), text)
+
+
 class ExporterMarkdownTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory(dir=HERE, prefix=".test-")

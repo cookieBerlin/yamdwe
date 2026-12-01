@@ -115,6 +115,9 @@ def _convert(title, content, namespace_prefix, page_ids, file_namespace, flavor)
 _VERBATIM = re.compile(r"<!--.*?(?:-->|\Z)|<(nowiki|pre|source|syntaxhighlight|math|chem|ce)\b[^>]*?(?:/>|>.*?(?:</\1\s*>|\Z))",
                        re.IGNORECASE | re.DOTALL)
 _TABLE_START = re.compile(r"^([ \t]*\{\|)-+")
+# a heading with only spaces between the '=': MediaWiki shows an empty heading, it gets a placeholder
+_EMPTY_HEADING = re.compile(r"^(={1,6})[ \t]+\1[ \t]*$", re.MULTILINE)
+EMPTY_HEADING_TEXT = "…"
 
 
 def fix_pandoc_input(text):
@@ -122,6 +125,7 @@ def fix_pandoc_input(text):
     - '{|----': MediaWiki ignores the invalid table attributes, Pandoc fails -> '{|'
     - text between the start of a table or row ('{|', '|-') and its first cell: MediaWiki shows it in front
       of the table, Pandoc fails -> the lines are moved in front of the table
+    - empty headings ('===  ==='), which Pandoc writes as '###' -> '=== … ==='
     """
     hidden = []
 
@@ -130,6 +134,7 @@ def fix_pandoc_input(text):
         return "\0%d\0" % (len(hidden) - 1)
 
     text = _VERBATIM.sub(hide, text)
+    text = _EMPTY_HEADING.sub(lambda m: "%s %s %s" % (m.group(1), EMPTY_HEADING_TEXT, m.group(1)), text)
     text = _move_stray_table_lines(text)
     return re.sub("\0([0-9]+)\0", lambda m: hidden[int(m.group(1))], text)
 
