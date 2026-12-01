@@ -404,14 +404,20 @@ class PandocInputTest(unittest.TestCase):
                          "{|\n! A !! B\n|-\n|  x || y\n  | }\n|}")
         self.assertIn("| x   | y   |", convert("{|\n! A !! B\n|-\n|| x || y\n|}"))
 
+    def test_table_not_closed(self):
+        # MediaWiki closes open tables at the end of the text
+        self.assertEqual(mdcontent.fix_pandoc_input("{|\n| a\n{|\n| b"), "{|\n| a\n{|\n| b\n|}\n|}")
+        self.assertEqual(mdcontent.fix_pandoc_input("{|\n| a\n||}\n\nafter"), "{|\n| a\n| }\n\nafter\n|}")
+        self.assertEqual(convert("{|\n| a\n||}\n\nafter").strip(), r"| a | } \\ after |")
+
     def test_unchanged(self):
         for text in ("{|\n| a\ntext after a cell\n\n|-\n\n| b\n|}", "no table\nx", "{|\n| a\n|}\nafter\n{|\n|-\n| b\n|}",
                      "<pre>\n{|----\n|-\ntext\n</pre>", "<nowiki>\n{|\nx\n</nowiki>", "<!--\n{|-\nx\n-->"):
             self.assertEqual(mdcontent.fix_pandoc_input(text), text)
 
     def test_unclosed_verbatim_and_table(self):
-        self.assertEqual(mdcontent.fix_pandoc_input("{|\n|-\nx\n| a\n<pre>\n{|-"), "\nx\n{|\n|-\n| a\n<pre>\n{|-")
-        self.assertEqual(mdcontent.fix_pandoc_input("{|<math/>\nx\n<!-- open"), "\nx\n<!-- open\n{|<math/>")
+        self.assertEqual(mdcontent.fix_pandoc_input("{|\n|-\nx\n| a\n<pre>\n{|-"), "\nx\n{|\n|-\n| a\n<pre>\n{|-\n|}")
+        self.assertEqual(mdcontent.fix_pandoc_input("{|<math/>\nx\n<!-- open"), "\nx\n<!-- open\n{|<math/>\n|}")
 
 
 class EmptyHeadingTest(unittest.TestCase):

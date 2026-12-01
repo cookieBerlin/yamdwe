@@ -131,6 +131,7 @@ def fix_pandoc_input(text):
       of the table, Pandoc fails -> the lines are moved in front of the table
     - cells on the row start line ('|-||a||b'): MediaWiki reads them as row attributes and drops them,
       Pandoc fails -> they are kept as the row's cells on their own line ('|-' and '||a||b')
+    - a table that is not closed until the end of the text: MediaWiki closes it, Pandoc fails -> '|}' added
     - empty headings ('===  ==='), which Pandoc writes as '###' -> '=== … ==='
     """
     hidden = []
@@ -183,6 +184,7 @@ def _move_stray_table_lines(text):
             tables[-1][2] = True
         else:
             output.append(line)
+    output.extend("|}" for table in tables)
     return "\n".join(output)
 
 
