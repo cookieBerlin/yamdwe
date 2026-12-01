@@ -115,6 +115,10 @@ def _convert(title, content, namespace_prefix, page_ids, file_namespace, flavor)
 _VERBATIM = re.compile(r"<!--.*?(?:-->|\Z)|<(nowiki|pre|source|syntaxhighlight|math|chem|ce)\b[^>]*?(?:/>|>.*?(?:</\1\s*>|\Z))",
                        re.IGNORECASE | re.DOTALL)
 _TABLE_START = re.compile(r"^([ \t]*\{\|)-+")
+_ROW_WITH_CELLS = re.compile(r"^([ \t]*\|-+)[ \t]*([|!].*)$")
+# '||a||b' at the start of a line is the cell 'a' and the cell 'b' for MediaWiki ('||}' is the cell '}'),
+# Pandoc reads a cell '|a' and drops the rest -> '| a||b'
+_DOUBLE_BAR_CELL = re.compile(r"^([ \t]*)\|\|")
 # a heading with only spaces between the '=': MediaWiki shows an empty heading, it gets a placeholder
 _EMPTY_HEADING = re.compile(r"^(={1,6})[ \t]+\1[ \t]*$", re.MULTILINE)
 EMPTY_HEADING_TEXT = "…"
@@ -125,6 +129,8 @@ def fix_pandoc_input(text):
     - '{|----': MediaWiki ignores the invalid table attributes, Pandoc fails -> '{|'
     - text between the start of a table or row ('{|', '|-') and its first cell: MediaWiki shows it in front
       of the table, Pandoc fails -> the lines are moved in front of the table
+    - cells on the row start line ('|-||a||b'): MediaWiki reads them as row attributes and drops them,
+      Pandoc fails -> they are kept as the row's cells on their own line ('|-' and '||a||b')
     - empty headings ('===  ==='), which Pandoc writes as '###' -> '=== … ==='
     """
     hidden = []
@@ -152,12 +158,19 @@ def _move_stray_table_lines(text):
             tables.append([len(output) - 1, True, False])
         elif not tables:
             output.append(line)
+        elif stripped.startswith("||"):
+            output.append(_DOUBLE_BAR_CELL.sub(r"\1| ", line))
+            tables[-1][1] = False
         elif stripped.startswith("|}"):
             output.append(line)
             tables.pop()
         elif stripped.startswith("|-"):
-            output.append(line)
-            tables[-1][1] = True
+            cells = _ROW_WITH_CELLS.match(line)
+            if cells:
+                output.extend((cells.group(1), _DOUBLE_BAR_CELL.sub(r"\1| ", cells.group(2))))
+            else:
+                output.append(line)
+            tables[-1][1] = not cells
         elif stripped.startswith(("|", "!")):
             output.append(line)
             tables[-1][1] = False

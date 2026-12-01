@@ -391,6 +391,19 @@ class PandocInputTest(unittest.TestCase):
         # moved in front of the inner table, so it stays in the outer cell
         self.assertEqual(mdcontent.fix_pandoc_input("{|\n| a\n{|\n|-\nX\n| b\n|}\n|}"), "{|\n| a\n\nX\n{|\n|-\n| b\n|}\n|}")
 
+    def test_cells_on_the_row_start_line(self):
+        # MediaWiki drops them (row attributes), they are kept as the row's cells
+        source = "{|\n| a || b || c\n|-||471||PPH||\n|- !! x\n|}"
+        self.assertEqual(mdcontent.fix_pandoc_input(source), "{|\n| a || b || c\n|-\n| 471||PPH||\n|-\n!! x\n|}")
+        self.assertEqual(convert("{|\n| a || b || c\n|-||471||PPH||\n|}").strip(), "| a | b | c |\n| 471 | PPH | |")
+        self.assertEqual(mdcontent.fix_pandoc_input("{|\n|-|x\n|}"), "{|\n|-\n|x\n|}")
+
+    def test_double_bar_at_line_start(self):
+        # '||a||b' is the cells 'a' and 'b' for MediaWiki, '||}' the cell '}'
+        self.assertEqual(mdcontent.fix_pandoc_input("{|\n! A !! B\n|-\n|| x || y\n  ||}\n|}"),
+                         "{|\n! A !! B\n|-\n|  x || y\n  | }\n|}")
+        self.assertIn("| x   | y   |", convert("{|\n! A !! B\n|-\n|| x || y\n|}"))
+
     def test_unchanged(self):
         for text in ("{|\n| a\ntext after a cell\n\n|-\n\n| b\n|}", "no table\nx", "{|\n| a\n|}\nafter\n{|\n|-\n| b\n|}",
                      "<pre>\n{|----\n|-\ntext\n</pre>", "<nowiki>\n{|\nx\n</nowiki>", "<!--\n{|-\nx\n-->"):
