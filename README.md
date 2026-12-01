@@ -22,6 +22,7 @@ Mediawiki install to a Dokuwiki install.
     * [Exporting part of a wiki](#exporting-part-of-a-wiki)
     * [Page names](#page-names)
     * [Markdown output](#markdown-output)
+    * [Templates](#templates)
     * [Template replacements](#template-replacements)
     * [Wikis in other languages](#wikis-in-other-languages)
     * [Changes to the imported history](#changes-to-the-imported-history)
@@ -208,9 +209,22 @@ Both flavors:
 * Links and images whose id or anchor contains non-ASCII characters (page names with `deaccent = 0`, e.g. `intern:über_uns`, or anchors like `#Über`) are written in Dokuwiki syntax: `[[intern:über_uns|Über uns]]`, `{{intern:file:bär.png?100|Bär}}`. The plugin URL-encodes the target of a Markdown link (`intern:%C3%BCber_uns`) and Dokuwiki then turns the `%` into `_`, so the Markdown link would point to a missing page. Tables containing such a link are written in Dokuwiki table syntax, because the `|` would end a Markdown table cell.
 * Dokuwiki merges directly following lists (the nesting of the second one gets lost), so yamdwe puts an empty `<nowiki></nowiki>` between them, which renders nothing.
 
+#### Templates
+
+With the Markdown output and an XML dump, yamdwe keeps MediaWiki templates (`{{Name|a|key=b}}`) with `--templates` (default `auto`):
+
+* `templater`: for the Dokuwiki [templater](https://www.dokuwiki.org/plugin:templater) plugin. A call that stands alone on its line(s) becomes a templater call, `{{template>:intern:vorlage:name|1=a|key=b}}` (positional parameters as `1=`, `2=`; argument values converted to Markdown; a call over several lines on one line), and the template page (exported with `--dump_namespaces` including 10) becomes a templater template: its `<includeonly>` part without the `<noinclude>` part, `{{{key}}}` as `@key@` and `{{{key|default}}}` as `@key|default@`. The plugin is a block and does not work inside table cells, so calls inside a line of text, in a list item or in a table are written out instead, like in `expand`; yamdwe prints one warning per page with these templates.
+* `expand`: every call is written out with the text of its template page, parameters filled in, no plugin needed. The pages are no longer templates, a later change of a template page does not change them.
+* `drop`: the calls are dropped, as Pandoc does.
+* `auto`: `templater` if the target has `lib/plugins/templater`, else `expand`.
+
+Writing out a call uses the template text of the time of the revision (the template revision that was current then, or the oldest one), so old revisions look like they did in MediaWiki. Templates in the arguments and in the template text are written out too (also inside a templater template, with the template text of that template revision). `{{:Page}}` and `{{Benutzer:Alice/Sig}}` transclude pages of the exported namespaces. The template namespace is always read from the dump, also when it is not exported (then every call is written out). A template page that is not used as a templater template shows what MediaWiki shows on it: the `<noinclude>` part, parameters as text.
+
+Not evaluated: parser functions (`{{#if:…}}`) and magic words (`{{PAGENAME}}`); Pandoc drops them or keeps them as text. A templater default that contains one becomes empty (`{{{a|{{PAGENAME}}}}}` → `@a|@`). Calls of templates without a template page are dropped with a warning. `{{msgnw:…}}` is left alone. With the API as source there are no template pages, the calls are dropped. `--template_replacements` is applied first, so it can replace single templates.
+
 #### Template replacements
 
-MediaWiki templates (`{{...}}`) are not expanded. To replace template strings before conversion, pass a JSON file containing one object that maps each template string to its replacement:
+To replace template strings before conversion, pass a JSON file containing one object that maps each template string to its replacement:
 
     yamdwe.py --template_replacements templates.json MEDIAWIKI_API_URL DOKUWIKI_ROOT_PATH
 
@@ -224,7 +238,7 @@ To find out which templates a wiki uses, run yamdwe with `--list_templates` firs
 
 Parser functions (`{{#if:…}}`), magic words (`{{PAGENAME}}`) and template parameters (`{{{1}}}`) are not listed; the template namespace prefix is recognized in any wiki language (e.g. German `{{Vorlage:Hinweis}}`).
 
-The Markdown output drops every template that is left after the replacements. yamdwe prints one warning per page with these templates and the number of revisions using them, e.g. `WARNING: Page 'Projekte' uses templates that are not in --template_replacements, the Markdown converter drops them (see --list_templates): Info (3 of 5 revisions)`. Map a template call to `""` to drop it on purpose without a warning.
+The Markdown output drops every template that is left after the replacements and has no template page (see [Templates](#templates); with `--templates drop` every template left). yamdwe prints one warning per page with these templates and the number of revisions using them, e.g. `WARNING: Page 'Projekte' uses templates that are not in --template_replacements and have no template page, the Markdown converter drops them (see --list_templates): Info (3 of 5 revisions)`. Map a template call to `""` to drop it on purpose without a warning.
 
 #### Wikis in other languages
 

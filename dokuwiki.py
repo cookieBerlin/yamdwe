@@ -6,7 +6,7 @@ Tested with Dokuwiki 2014-05-05 "Ponder Stibbons".
 Copyright (C) 2014 Angus Gratton
 Licensed under New BSD License as described in the file LICENSE.
 """
-import os, os.path, gzip, re, requests, calendar, collections
+import os, os.path, gzip, re, requests, calendar, collections, time
 from requests.auth import HTTPBasicAuth
 import mathjax, wikicontent, mdcontent
 import simplemediawiki
@@ -14,12 +14,14 @@ import names
 import mediawiki_namespaces
 import mediawiki_redirects
 import mediawiki_templates
+import mediawiki_transclusion
 from pmw2dw import pmw2dw_args, pmw2dw_converter
 
 class Exporter(object):
     def __init__(self, rootpath, template_replacements=None, link_mappings=None, mark_last_revision=False, namespace=None, deaccent=None,
                  output_format="dokuwiki", markdown_marker=False, namespace_map=None, namespace_names="localized",
-                 redirects="plugin", redirect_words=(), markdown_flavor="core", mathjax_plugin="auto"):
+                 redirects="plugin", redirect_words=(), markdown_flavor="core", mathjax_plugin="auto", templates="auto",
+                 template_pages=()):
         """
         rootpath: root of the Dokuwiki installation
         template_replacements: optional path to a JSON file mapping MediaWiki template strings to replacements
@@ -41,6 +43,11 @@ class Exporter(object):
                          Dokuwiki's own Markdown ($conf['syntax'] = 'md+dw'), "commonmark" for the commonmark plugin
         mathjax_plugin: does the target have the MathJax plugin (see mathjax.MODES)? "auto" looks for it in
                         lib/plugins/; with the plugin, '$' in text is written as '\\$' so MathJax does not take it for math
+        templates: with "markdown", what happens to template calls (see mediawiki_transclusion): "templater" for the
+                   Dokuwiki templater plugin (calls on their own line; the others are written out), "expand" (all written
+                   out), "drop", or "auto" ("templater" if the target has the plugin, else "expand")
+        template_pages: the template pages of the source wiki with all revisions (mediawiki_dump.DumpImporter.get_template_pages()),
+                        needed to write out template calls
         """
         set_namespaces(namespace_map, namespace_names)
         if namespace_map is not None:
@@ -59,8 +66,16 @@ class Exporter(object):
         self.output_format = output_format
         self.markdown_flavor = markdown_flavor
         self.markdown_marker = markdown_marker
-        # templates of the current page that the Markdown converter drops (name -> number of revisions)
+        # templates of the current page that the Markdown converter drops / writes out (name -> number of revisions)
         self._dropped_templates = collections.Counter()
+        self._expanded_templates = collections.Counter()
+        if templates not in mediawiki_transclusion.MODES:
+            raise RuntimeError("Unknown --templates value '%s' (supported: %s)" % (templates, ", ".join(mediawiki_transclusion.MODES)))
+        self.templates = templates
+        self.template_pages = list(template_pages)
+        self.expander = None
+        self._template_page_titles = set()
+        self._current_title = ""
         if output_format == "markdown":
             mdcontent.check_pandoc()
 
@@ -74,6 +89,16 @@ class Exporter(object):
         self.mathjax_plugin = mathjax_plugin == "yes" or (mathjax_plugin == "auto" and mathjax.plugin_installed(rootpath))
         if self.mathjax_plugin:
             print("The target has the MathJax plugin (or --mathjax yes): '$' in text is written as '\\$', so MathJax does not take it for math.")
+        if self.templates == "auto":
+            self.templates = "templater" if mediawiki_transclusion.plugin_installed(rootpath) else "expand"
+        if output_format == "markdown" and self.templates != "drop":
+            if not self.template_pages:
+                print("No template pages (they are only read from an XML dump): template calls are dropped.")
+                self.templates = "drop"
+            elif self.templates == "templater":
+                print("Template calls on their own line become calls of the templater plugin, the others are written out.")
+            else:
+                print("Template calls are written out with the text of their template pages.")
 
         # clean names exactly like this Dokuwiki installation does (its character tables and conf/ settings)
         names.configure_from_dokuwiki(rootpath, deaccent)
@@ -107,6 +132,7 @@ class Exporter(object):
         (e.g. intern:start), and all links to it are rewritten. None keeps its converted name.
         """
         self.page_ids = self._main_page_mapping(pages, main_page)
+        self._setup_templates(pages)
         for page in pages:
             self._convert_page(page)
         self._aggregate_changes(self.meta, "_dokuwiki.changes")
@@ -124,6 +150,33 @@ class Exporter(object):
             return {}
         print("Main page '%s' becomes '%s%s'" % (main_page, self.ns_prefix, self.start_page))
         return {main_id: self.start_page}
+
+    def _setup_templates(self, pages):
+        """ The expander for template calls (see mediawiki_transclusion), with the exported template pages for templater calls """
+        self.expander = None
+        self._template_page_titles = set()
+        if self.output_format != "markdown" or self.templates == "drop":
+            return
+        namespace_map = _namespace_map or mediawiki_namespaces.NamespaceMap()
+        source = mediawiki_transclusion.TemplateSource(self.template_pages + [p for p in pages if p.get("ns") != mediawiki_transclusion.TEMPLATE_NAMESPACE],
+                                                       namespace_map)
+        exported = {p["title"] for p in pages}
+        if self.templates == "templater":
+            self._template_page_titles = {p["title"] for p in pages if namespace_number(p["title"]) == mediawiki_transclusion.TEMPLATE_NAMESPACE}
+
+        def templater_id(title):
+            if title not in exported:
+                return None
+            cleaned = make_dokuwiki_pagename(title)
+            return ":" + self.ns_prefix + self.page_ids.get(cleaned, cleaned) if cleaned else None
+
+        self.expander = mediawiki_transclusion.Expander(source, self.templates, templater_id, self._template_value)
+
+    def _template_value(self, text):
+        """ Markdown of an argument of a templater call, None if it is more than one line """
+        content = mdcontent.convert_pagecontent(self._current_title, text, self.ns_prefix, self.page_ids, flavor=self.markdown_flavor,
+                                                mathjax_plugin=self.mathjax_plugin).strip()
+        return None if "\n" in content else content
 
     def write_images(self, images, file_namespace, http_user=None, http_pass=None):
         """
@@ -257,6 +310,7 @@ class Exporter(object):
             ensure_directory_exists(d)
         prev_size = 0
         self._dropped_templates = collections.Counter()
+        self._expanded_templates = collections.Counter()
         for index, revision in enumerate(revisions):
             is_current = (index == len(revisions) - 1)
             is_first = (index == 0)
@@ -290,9 +344,13 @@ class Exporter(object):
                 print("\t".join(fields), file=f)
             prev_size = size
         if self._dropped_templates:
-            print("WARNING: Page '%s' uses templates that are not in --template_replacements, the Markdown converter drops them "
-                  "(see --list_templates): %s" % (page['title'], ", ".join(
+            print("WARNING: Page '%s' uses templates that are not in --template_replacements%s, the Markdown converter drops them "
+                  "(see --list_templates): %s" % (page['title'], "" if self.expander is None else " and have no template page", ", ".join(
                       "%s (%d of %d revisions)" % (name, count, len(revisions)) for name, count in sorted(self._dropped_templates.items()))))
+        if self._expanded_templates and self.templates == "templater":
+            print("WARNING: Page '%s' calls templates inside a line, a list or a table, where the templater plugin does not work; "
+                  "the calls are written out with the template text: %s" % (page['title'], ", ".join(
+                      "%s (%d of %d revisions)" % (name, count, len(revisions)) for name, count in sorted(self._expanded_templates.items()))))
 
 
     def _convert_content(self, title, full_title, text, timestamp):
@@ -307,11 +365,25 @@ class Exporter(object):
             text = mediawiki_redirects.MOVED_TEXT % {"target": target.lstrip(":")}
         if self.output_format == "markdown":
             content = self.pmw2dw_conv.pre_process_markdown(text, identifier)
-            # Pandoc drops templates silently: remember the ones left after --template_replacements
-            self._dropped_templates.update({name for name in (mediawiki_templates.template_name(call, _namespace_map)
-                                                              for call in mediawiki_templates.template_calls(content)) if name})
+            params, calls = [], []
+            if self.expander is None:
+                # Pandoc drops templates silently: remember the ones left after --template_replacements
+                self._dropped_templates.update({name for name in (mediawiki_templates.template_name(call, _namespace_map)
+                                                                  for call in mediawiki_templates.template_calls(content)) if name})
+            else:
+                if title in self._template_page_titles:
+                    # a template for the templater plugin: '{{{key|default}}}' -> '@key|default@'
+                    content, params = mediawiki_transclusion.template_page(content)
+                elif namespace_number(title) == mediawiki_transclusion.TEMPLATE_NAMESPACE:
+                    content = mediawiki_transclusion.template_view(content)
+                self._current_title = full_title
+                content, calls, expanded, missing = self.expander.rewrite(content, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(timestamp)))
+                self._expanded_templates.update(expanded)
+                self._dropped_templates.update(missing)
             content = mdcontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids, flavor=self.markdown_flavor,
                                                     mathjax_plugin=self.mathjax_plugin)
+            content = re.sub(r"YAMDWETEMPLATE(\d+)X", lambda m: calls[int(m.group(1))], content)
+            content = re.sub(r"YAMDWEPARAM(\d+)X", lambda m: params[int(m.group(1))], content, flags=re.IGNORECASE)
             if self.markdown_marker:
                 content = mdcontent.MARKDOWN_MARKER + "\n" + content
             return content

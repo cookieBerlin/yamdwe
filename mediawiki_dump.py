@@ -25,6 +25,7 @@ import bz2, gzip, urllib.parse
 import xml.etree.ElementTree as ET
 
 DUMP_SUFFIXES = (".xml", ".xml.gz", ".xml.bz2")
+TEMPLATE_NAMESPACE = 10
 
 
 def is_dump_path(source):
@@ -78,6 +79,7 @@ class DumpImporter(object):
         self.verbose = verbose
         self.siteinfo = None
         self._pages = None
+        self._template_pages = None
 
     def verbose_print(self, msg):
         if self.verbose:
@@ -88,6 +90,7 @@ class DumpImporter(object):
             return
         print("Reading MediaWiki XML dump %s..." % self.path)
         pages = []
+        template_pages = []
         skipped = 0
         try:
             with open_dump(self.path) as f:
@@ -102,6 +105,8 @@ class DumpImporter(object):
                             pages.append(page)
                         else:
                             skipped += 1
+                        if page["ns"] == TEMPLATE_NAMESPACE:
+                            template_pages.append(page)  # also when not exported, to write out template calls
                         element.clear()
         except (OSError, ET.ParseError) as e:
             raise RuntimeError("Cannot read MediaWiki XML dump '%s': %s" % (self.path, e))
@@ -109,6 +114,7 @@ class DumpImporter(object):
             raise RuntimeError("'%s' is not a MediaWiki XML dump (no <siteinfo>)" % self.path)
         self.verbose_print("Skipped %d pages outside of namespaces %s." % (skipped, sorted(self.namespaces)))
         self._pages = pages
+        self._template_pages = template_pages
 
     @staticmethod
     def _parse_siteinfo(element):
@@ -168,6 +174,11 @@ class DumpImporter(object):
     def get_all_pages(self):
         self._read()
         return self._pages
+
+    def get_template_pages(self):
+        """ All pages of the template namespace (10) with all revisions, also when it is not in the exported namespaces """
+        self._read()
+        return self._template_pages
 
     def get_partial_pages(self, partial_pages):
         """ Only the pages listed in a --partial_pages JSON list (matched by 'pageid' or 'title') """

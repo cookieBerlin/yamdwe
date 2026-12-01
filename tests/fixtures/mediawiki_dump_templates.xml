@@ -1,0 +1,114 @@
+<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/" version="0.11" xml:lang="de">
+  <!-- Handwritten test dump with templates (German namespace names): calls on their own line, inside a line,
+       in a list and a table, nested, with parameters and defaults, a changed template, a missing one -->
+  <siteinfo>
+    <sitename>Testwiki</sitename>
+    <base>https://wiki.example.org/index.php/Hauptseite</base>
+    <generator>MediaWiki 1.39.5</generator>
+    <case>first-letter</case>
+    <namespaces>
+      <namespace key="-2" case="first-letter">Medium</namespace>
+      <namespace key="-1" case="first-letter">Spezial</namespace>
+      <namespace key="0" case="first-letter" />
+      <namespace key="2" case="first-letter">Benutzer</namespace>
+      <namespace key="6" case="first-letter">Datei</namespace>
+      <namespace key="10" case="first-letter">Vorlage</namespace>
+      <namespace key="14" case="first-letter">Kategorie</namespace>
+    </namespaces>
+  </siteinfo>
+  <page>
+    <title>Hauptseite</title>
+    <ns>0</ns>
+    <id>1</id>
+    <revision>
+      <id>10</id>
+      <timestamp>2020-01-01T10:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment>First version</comment>
+      <text xml:space="preserve">Old icon: {{Icon}}</text>
+    </revision>
+    <revision>
+      <id>11</id>
+      <timestamp>2021-01-01T10:00:00Z</timestamp>
+      <contributor><username>Bob</username><id>3</id></contributor>
+      <comment>Templates</comment>
+      <text xml:space="preserve">Intro text.
+
+{{Box|one|name=Alice}}
+
+New icon: {{Icon}} and {{icon}} in a line.
+
+* list {{Icon}}
+
+{| class="wikitable"
+! A !! B
+|-
+| {{Box|cell}} || x
+|}
+
+{{Box|{{Icon}}|name=[[Ziel|target]] '''bold'''}}
+{{Box
+|multi
+|name = line
+}}
+{{Nope|x}} {{PAGENAME}} {{#if:a|b}} {{:Ziel}} {{msgnw:Icon}}
+&lt;nowiki&gt;{{Icon}}&lt;/nowiki&gt;</text>
+    </revision>
+  </page>
+  <page>
+    <title>Ziel</title>
+    <ns>0</ns>
+    <id>2</id>
+    <revision>
+      <id>20</id>
+      <timestamp>2020-01-01T10:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment></comment>
+      <text xml:space="preserve">Target text</text>
+    </revision>
+  </page>
+  <page>
+    <title>Vorlage:Box</title>
+    <ns>10</ns>
+    <id>3</id>
+    <revision>
+      <id>30</id>
+      <timestamp>2020-01-01T09:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment></comment>
+      <text xml:space="preserve">&lt;noinclude&gt;Documentation of the box.
+&lt;/noinclude&gt;'''Box''' {{{1}}} by {{{name|nobody}}}&lt;includeonly&gt; {{Icon}}&lt;/includeonly&gt;</text>
+    </revision>
+  </page>
+  <page>
+    <title>Vorlage:Icon</title>
+    <ns>10</ns>
+    <id>4</id>
+    <revision>
+      <id>40</id>
+      <timestamp>2020-01-01T09:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment></comment>
+      <text xml:space="preserve">(old icon)</text>
+    </revision>
+    <revision>
+      <id>41</id>
+      <timestamp>2020-06-01T09:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment></comment>
+      <text xml:space="preserve">(*)</text>
+    </revision>
+  </page>
+  <page>
+    <title>Vorlage:icon</title>
+    <ns>10</ns>
+    <id>5</id>
+    <revision>
+      <id>50</id>
+      <timestamp>2020-01-01T09:00:00Z</timestamp>
+      <contributor><username>Alice</username><id>2</id></contributor>
+      <comment></comment>
+      <text xml:space="preserve">(lower icon)</text>
+    </revision>
+  </page>
+</mediawiki>

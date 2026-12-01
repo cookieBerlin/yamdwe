@@ -175,6 +175,10 @@ class Importer(object):
         query = { 'action' : 'query', 'meta' : 'siteinfo', 'siprop' : 'magicwords' }
         return mediawiki_redirects.words_from_api(self.mw.call(query)['query'])
 
+    def get_template_pages(self):
+        """ Template pages are only read from an XML dump (see mediawiki_transclusion); the API export drops templates """
+        return []
+
     def get_main_pagetitle(self):
         """
         Return the title of the main Mediawiki page
