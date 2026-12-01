@@ -100,13 +100,72 @@ def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, file
 
 
 def _convert(title, content, namespace_prefix, page_ids, file_namespace, flavor):
-    content = mathjax.mark_display_math(rewrite_galleries(content))
+    content = mathjax.mark_display_math(rewrite_galleries(fix_pandoc_input(content)))
     ast = json.loads(_pandoc(["-f", "mediawiki", "-t", "json"], content))
     core = flavor == "core"
     context = {"prefix": namespace_prefix, "page_ids": page_ids or {}, "file_namespace": file_namespace, "title": title, "core": core}
     ast = walk(ast, lambda key, value, fmt, meta: _action(key, value, context), "gfm", ast.get("meta", {}))
     ast["blocks"] = _protect_blocks(ast["blocks"], core)
     return _pandoc(["-f", "json", "-t", "gfm", "--wrap=none"], json.dumps(ast))
+
+
+# Wiki text that MediaWiki accepts, but Pandoc's MediaWiki reader either rejects (the whole revision
+# fails) or reads differently, is rewritten first (fix_pandoc_input).
+# Text in which no wiki syntax counts is hidden from these rewrites
+_VERBATIM = re.compile(r"<!--.*?(?:-->|\Z)|<(nowiki|pre|source|syntaxhighlight|math|chem|ce)\b[^>]*?(?:/>|>.*?(?:</\1\s*>|\Z))",
+                       re.IGNORECASE | re.DOTALL)
+_TABLE_START = re.compile(r"^([ \t]*\{\|)-+")
+
+
+def fix_pandoc_input(text):
+    """
+    - '{|----': MediaWiki ignores the invalid table attributes, Pandoc fails -> '{|'
+    - text between the start of a table or row ('{|', '|-') and its first cell: MediaWiki shows it in front
+      of the table, Pandoc fails -> the lines are moved in front of the table
+    """
+    hidden = []
+
+    def hide(match):
+        hidden.append(match.group(0))
+        return "\0%d\0" % (len(hidden) - 1)
+
+    text = _VERBATIM.sub(hide, text)
+    text = _move_stray_table_lines(text)
+    return re.sub("\0([0-9]+)\0", lambda m: hidden[int(m.group(1))], text)
+
+
+def _move_stray_table_lines(text):
+    lines = text.split("\n")
+    output = []
+    # per open table: index of its '{|' line in output, whether a row is waiting for its first cell,
+    # whether lines were moved in front of it
+    tables = []
+    for line in lines:
+        stripped = line.lstrip(" \t")
+        if stripped.startswith("{|"):
+            output.append(_TABLE_START.sub(r"\1", line))
+            tables.append([len(output) - 1, True, False])
+        elif not tables:
+            output.append(line)
+        elif stripped.startswith("|}"):
+            output.append(line)
+            tables.pop()
+        elif stripped.startswith("|-"):
+            output.append(line)
+            tables[-1][1] = True
+        elif stripped.startswith(("|", "!")):
+            output.append(line)
+            tables[-1][1] = False
+        elif tables[-1][1] and stripped:
+            # in front of the innermost table, like MediaWiki; the first moved line starts a new paragraph
+            start = tables[-1][0]
+            moved = [line] if tables[-1][2] else ["", line]
+            output[start:start] = moved
+            tables[-1][0] += len(moved)
+            tables[-1][2] = True
+        else:
+            output.append(line)
+    return "\n".join(output)
 
 
 # <gallery>: Pandoc does not know it (it reads the lines as text and broken links), so galleries are

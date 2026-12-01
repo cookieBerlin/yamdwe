@@ -363,6 +363,44 @@ class TableTest(unittest.TestCase):
         self.assertTrue(convert_cm(source).startswith("The caption\n\n```dokuwiki\n"))
 
 
+class PandocInputTest(unittest.TestCase):
+    """ Table syntax MediaWiki accepts and Pandoc rejects (the whole revision would fail) """
+
+    def test_dashes_after_table_start(self):
+        self.assertEqual(mdcontent.fix_pandoc_input("{|----\n| a\n|}"), "{|\n| a\n|}")
+        self.assertEqual(mdcontent.fix_pandoc_input('  {|- class="x"\n| a\n|}'), '  {| class="x"\n| a\n|}')
+        self.assertEqual(convert("{|----\n| a || b\n|-----\n| c || d\n|}").strip(), "| a | b |\n| c | d |")
+
+    def test_text_before_first_cell_goes_in_front_of_the_table(self):
+        source = "Intro\n{|\n! A\n|-\n== Head ==\nfree text\n| x\nmore\n|}"
+        self.assertEqual(mdcontent.fix_pandoc_input(source),
+                         "Intro\n\n== Head ==\nfree text\n{|\n! A\n|-\n| x\nmore\n|}")
+        self.assertEqual(convert(source).strip(), "Intro\n\n## Head\n\nfree text\n\n| A      |\n|--------|\n| x more |")
+
+    def test_row_line_without_bar(self):
+        # a typo: the row's first line lacks the leading '|'
+        source = "Text\n{|\n|-\n| a || b\n|-\nc || d\n| e || f\n|}"
+        self.assertEqual(mdcontent.fix_pandoc_input(source), "Text\n\nc || d\n{|\n|-\n| a || b\n|-\n| e || f\n|}")
+        self.assertIn("| a | b |\n| e | f |", convert(source))
+
+    def test_text_right_after_table_start_and_comments(self):
+        self.assertEqual(mdcontent.fix_pandoc_input("{|\nx\n|-\n<!-- c -->\n| a\n|}"), "\nx\n<!-- c -->\n{|\n|-\n| a\n|}")
+        self.assertEqual(convert("{|\nx\n|-\n<!-- c -->\n| a\n|}").strip(), "x\n\n| a |")
+
+    def test_nested_table(self):
+        # moved in front of the inner table, so it stays in the outer cell
+        self.assertEqual(mdcontent.fix_pandoc_input("{|\n| a\n{|\n|-\nX\n| b\n|}\n|}"), "{|\n| a\n\nX\n{|\n|-\n| b\n|}\n|}")
+
+    def test_unchanged(self):
+        for text in ("{|\n| a\ntext after a cell\n\n|-\n\n| b\n|}", "no table\nx", "{|\n| a\n|}\nafter\n{|\n|-\n| b\n|}",
+                     "<pre>\n{|----\n|-\ntext\n</pre>", "<nowiki>\n{|\nx\n</nowiki>", "<!--\n{|-\nx\n-->"):
+            self.assertEqual(mdcontent.fix_pandoc_input(text), text)
+
+    def test_unclosed_verbatim_and_table(self):
+        self.assertEqual(mdcontent.fix_pandoc_input("{|\n|-\nx\n| a\n<pre>\n{|-"), "\nx\n{|\n|-\n| a\n<pre>\n{|-")
+        self.assertEqual(mdcontent.fix_pandoc_input("{|<math/>\nx\n<!-- open"), "\nx\n<!-- open\n{|<math/>")
+
+
 class ExporterMarkdownTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory(dir=HERE, prefix=".test-")
