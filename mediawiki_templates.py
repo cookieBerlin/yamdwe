@@ -60,6 +60,8 @@ def template_name(call, namespace_map=None):
     lower = name.lower()
     for prefix in SUBST_PREFIXES:
         if lower.startswith(prefix):
+            if prefix == "msgnw:":
+                return None  # the template source as text, kept by the Markdown converter
             name = name[len(prefix):].strip()
             lower = name.lower()
     head = lower.split(":", 1)[0].strip()
