@@ -234,8 +234,9 @@ class Expander(object):
         call = text[start:end]
         name, args = split_call(call)
         head = name.lower().split(":", 1)[0].strip()
-        if not name or name.startswith("#") or head in mediawiki_templates.MAGIC_WORDS or call[2:].lstrip().lower().startswith("msgnw:"):
-            return call  # parser function, magic word, or the template source as text ({{msgnw:...}})
+        if (not name or name.startswith("#") or head in mediawiki_templates.MAGIC_WORDS or call[2:].lstrip().lower().startswith("msgnw:")
+                or mediawiki_templates.invalid_name(name)):
+            return call  # parser function, magic word, the template source as text ({{msgnw:...}}), or no valid name
         title = self.source.title(name)
         if title is None:
             result["missing"].add(_normalize(name))

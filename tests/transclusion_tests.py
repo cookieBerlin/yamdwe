@@ -110,9 +110,9 @@ class ExpanderTest(unittest.TestCase):
         return expander.rewrite(text, "2022")
 
     def test_expand(self):
-        text, calls, expanded, missing = self.rewrite("a {{Box|x|name={{Icon}}}} {{Nope}} {{PAGENAME}} {{#if:a|b}} {{msgnw:Icon}} "
+        text, calls, expanded, missing = self.rewrite("a {{Box|x|name={{Icon}}}} {{Nope}} {{PAGENAME}} {{#if:a|b}} {{msgnw:Icon}} {{\\b{x}}} "
                                                       "<nowiki>{{Icon}}</nowiki><!-- {{Icon}} -->")
-        self.assertEqual(text, "a [x|(*)] {{Nope}} {{PAGENAME}} {{#if:a|b}} {{msgnw:Icon}} <nowiki>{{Icon}}</nowiki>")
+        self.assertEqual(text, "a [x|(*)] {{Nope}} {{PAGENAME}} {{#if:a|b}} {{msgnw:Icon}} {{\\b{x}}} <nowiki>{{Icon}}</nowiki>")
         self.assertEqual((calls, expanded, missing), ([], {"Box", "Icon"}, {"Nope"}))
 
     def test_templater_on_own_line(self):

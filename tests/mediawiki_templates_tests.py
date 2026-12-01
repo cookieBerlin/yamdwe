@@ -42,6 +42,8 @@ class TemplateCallsTest(unittest.TestCase):
         self.assertIsNone(name("{{:Main Page}}"))       # transclusion of an article
         self.assertIsNone(name("{{MSGNW:Note}}"))       # the template source as text, kept by the Markdown converter
         self.assertIsNone(name("{{subst:msgnw:Note}}"))
+        self.assertIsNone(name("{{\\cmd{a} \\b{\\c}}"))      # no valid title: MediaWiki shows it as text
+        self.assertEqual(name("{{ {{x}} }}"), "{{x}}")       # a nested call in the name is allowed
 
     def test_localized_template_namespace(self):
         name = mediawiki_templates.template_name

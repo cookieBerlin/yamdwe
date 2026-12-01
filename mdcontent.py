@@ -23,7 +23,7 @@ import json, os, re, subprocess
 
 from pandocfilters import walk, stringify, Link, Image, Str, Strong, Para, RawInline, RawBlock
 
-import code_languages, dokuwiki, mathjax
+import code_languages, dokuwiki, mathjax, mediawiki_templates, mediawiki_transclusion
 
 MIN_PANDOC_VERSION = (3, 1)
 MARKDOWN_MARKER = "<!DOCTYPE markdown>"
@@ -144,6 +144,8 @@ def fix_pandoc_input(text):
     - '{{msgnw:Name}}' (the template source as text): Pandoc drops it like a template -> kept as text
     - HTML tables ('<table><tr><td>'): Pandoc drops their structure and keeps only the cell texts ->
       written as MediaWiki tables (see html_tables)
+    - '{{...}}' with a name that is no valid title (LaTeX '{{\\x{a}}}'): MediaWiki shows it as text,
+      Pandoc drops it like a template -> kept as text
     """
     hidden = []
 
@@ -156,10 +158,22 @@ def fix_pandoc_input(text):
 
     text = _VERBATIM.sub(hide, text)
     text = _MSGNW.sub(lambda m: "<nowiki>%s</nowiki>" % m.group(0), text)
+    text = _invalid_calls_as_text(text)
     text = html_tables(text)
     text = _EMPTY_HEADING.sub(lambda m: "%s %s %s" % (m.group(1), EMPTY_HEADING_TEXT, m.group(1)), text)
     text = _move_stray_table_lines(text)
     return re.sub("\0([0-9]+)\0", lambda m: hidden[int(m.group(1))], text)
+
+
+def _invalid_calls_as_text(text):
+    """ '{{...}}' whose name is no valid title in <nowiki> """
+    output, pos = [], 0
+    for start, end in mediawiki_transclusion.outer_calls(text):
+        name = mediawiki_transclusion._split_top_level(text[start + 2:end - 2])[0]
+        if mediawiki_templates.invalid_name(name):
+            output += [text[pos:start], "<nowiki>", text[start:end], "</nowiki>"]
+            pos = end
+    return "".join(output) + text[pos:]
 
 
 def html_tables(text):

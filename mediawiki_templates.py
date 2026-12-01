@@ -25,6 +25,14 @@ MAGIC_WORDS = {
     "formatnum", "padleft", "padright", "plural", "grammar", "gender", "tag", "!", "=",
 }
 SUBST_PREFIXES = ("subst:", "safesubst:", "msgnw:", "msg:", "raw:")
+# a single brace, a square or angle bracket: no valid title, MediaWiki shows such a '{{...}}' as text
+# (LaTeX in a page: '\\cmd{{\\x{a} \\y}}'); '{{' and '}}' of nested calls are allowed in the name
+_INVALID_NAME = re.compile(r"(?<!\{)\{(?!\{)|(?<!\})\}(?!\})|[\[\]<>]")
+
+
+def invalid_name(name):
+    """ True if the name of a call '{{name|...}}' is no valid page title (MediaWiki shows the call as text) """
+    return bool(_INVALID_NAME.search(re.sub(r"\{\{.*?\}\}", "", name)))
 
 
 def template_calls(text):
@@ -57,6 +65,8 @@ def template_name(call, namespace_map=None):
     if not inner or inner.startswith("#"):
         return None  # parser function like {{#if:...}}
     name = re.split(r"[|\n]", inner, 1)[0].strip()
+    if invalid_name(name):
+        return None
     lower = name.lower()
     for prefix in SUBST_PREFIXES:
         if lower.startswith(prefix):

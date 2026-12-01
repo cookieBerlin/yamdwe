@@ -481,6 +481,13 @@ class HtmlTableTest(unittest.TestCase):
             self.assertEqual(mdcontent.fix_pandoc_input(text), text)
 
 
+class InvalidCallTest(unittest.TestCase):
+    def test_kept_as_text(self):
+        text = "\\zsyri{{\\jdcma{A} \\qk{\\r}}} {{a[b]}} {{Box}} {{ {{x}} }}"
+        self.assertEqual(mdcontent.fix_pandoc_input(text),
+                         "\\zsyri<nowiki>{{\\jdcma{A} \\qk{\\r}}</nowiki>} <nowiki>{{a[b]}}</nowiki> {{Box}} {{ {{x}} }}")
+
+
 class CodeLanguageTest(unittest.TestCase):
     def test_mapped(self):
         self.assertEqual(convert('<source lang="C++">int x;</source>').strip(), "```cpp\nint x;\n```")
