@@ -124,6 +124,8 @@ _DOUBLE_BAR_CELL = re.compile(r"^([ \t]*)\|\|")
 # a heading with only spaces between the '=': MediaWiki shows an empty heading, it gets a placeholder
 _EMPTY_HEADING = re.compile(r"^(={1,6})[ \t]+\1[ \t]*$", re.MULTILINE)
 EMPTY_HEADING_TEXT = "…"
+# the tags of HTML tables
+_HTML_TABLE_TAG = re.compile(r"<(/?)(table|caption|thead|tbody|tfoot|tr|td|th)\b((?:[^>\"']|\"[^\"]*\"|'[^']*')*?)/?>", re.IGNORECASE)
 
 
 def fix_pandoc_input(text):
@@ -137,6 +139,8 @@ def fix_pandoc_input(text):
     - empty headings ('===  ==='), which Pandoc writes as '###' -> '=== … ==='
     - a <pre> that is not closed until the end of the text (also one closed with '<pre/>' by mistake):
       Pandoc fails -> '</pre>' added at the end, the rest of the text is preformatted
+    - HTML tables ('<table><tr><td>'): Pandoc drops their structure and keeps only the cell texts ->
+      written as MediaWiki tables (see html_tables)
     """
     hidden = []
 
@@ -148,9 +152,55 @@ def fix_pandoc_input(text):
         return "\0%d\0" % (len(hidden) - 1)
 
     text = _VERBATIM.sub(hide, text)
+    text = html_tables(text)
     text = _EMPTY_HEADING.sub(lambda m: "%s %s %s" % (m.group(1), EMPTY_HEADING_TEXT, m.group(1)), text)
     text = _move_stray_table_lines(text)
     return re.sub("\0([0-9]+)\0", lambda m: hidden[int(m.group(1))], text)
+
+
+def html_tables(text):
+    """
+    HTML tables as MediaWiki tables: '<table a>' -> '{| a', '<tr a>' -> '|- a', '<td a>' -> '| a |',
+    '<th>' -> '!', '<caption>' -> '|+', '</table>' -> '|}'; end tags of rows and cells, thead/tbody/tfoot dropped.
+    Every tag starts a line and the cell text follows on the next lines, without its indentation (the
+    cell texts are often indented in the source, which would make them preformatted). A table without
+    '</table>' and table tags outside of a table stay as they are.
+    """
+    tags = list(_HTML_TABLE_TAG.finditer(text))
+    tables, stack = [], []  # (index of '<table>', index of '</table>') of the outermost tables
+    for index, tag in enumerate(tags):
+        if tag.group(2).lower() != "table":
+            continue
+        if not tag.group(1):
+            stack.append(index)
+        elif stack:
+            start = stack.pop()
+            if not stack:
+                tables.append((start, index))
+    output, pos = [], 0
+    for first, last in tables:
+        output.append(text[pos:tags[first].start()].rstrip(" \t"))
+        lines = []
+        for index in range(first, last + 1):
+            tag = tags[index]
+            closing, name, attrs = tag.group(1), tag.group(2).lower(), " ".join(tag.group(3).split())
+            if not closing:
+                if name in ("table", "tr"):
+                    lines.append(("{|" if name == "table" else "|-") + (" " + attrs if attrs else ""))
+                elif name in ("td", "th", "caption"):
+                    mark = {"td": "|", "th": "!", "caption": "|+"}[name]
+                    lines.append(mark + (" %s |" % attrs if attrs else ""))
+            elif name == "table":
+                lines.append("|}")
+            if index < last:
+                between = text[tag.end():tags[index + 1].start()]
+                lines += [line.strip() for line in between.split("\n") if line.strip()]
+        output.append("\n" + "\n".join(lines) + "\n")
+        pos = tags[last].end()
+        while text[pos:pos + 1] in (" ", "\t"):
+            pos += 1  # text after the table on the same line would be preformatted
+    output.append(text[pos:])
+    return "".join(output)
 
 
 def _move_stray_table_lines(text):

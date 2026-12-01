@@ -448,6 +448,28 @@ class UnclosedPreTest(unittest.TestCase):
             self.assertEqual(mdcontent.fix_pandoc_input(text), text)
 
 
+class HtmlTableTest(unittest.TestCase):
+    def test_mediawiki_table(self):
+        text = ("Text <TABLE border=1 width=100%><tr><td>\n  '''A'''\n</td><td class=\"x\">B</td></tr>\n"
+                "<tr><th>H</th><td>[[x|y]]\n* list</td></tr></table> after")
+        self.assertEqual(mdcontent.html_tables(text),
+                         "Text\n{| border=1 width=100%\n|-\n|\n'''A'''\n| class=\"x\" |\nB\n|-\n!\nH\n|\n[[x|y]]\n* list\n|}\nafter")
+
+    def test_caption_sections_and_nested_tables(self):
+        text = ("<table><caption>C</caption><thead><tr><th>H</th></tr></thead><tbody>"
+                "<tr><td>a<table><tr><td>in</td></tr></table></td></tr></tbody></table>")
+        self.assertEqual(mdcontent.html_tables(text), "\n{|\n|+\nC\n|-\n!\nH\n|-\n|\na\n{|\n|-\n|\nin\n|}\n|}\n")
+
+    def test_converted(self):
+        self.assertEqual(convert("<table><tr><th>A</th><th>B</th></tr><tr><td>\n  '''x'''\n</td><td>y</td></tr></table>").strip(),
+                         "| A     | B   |\n|-------|-----|\n| **x** | y   |")
+
+    def test_unchanged(self):
+        # not closed, or table tags outside of a table
+        for text in ("<table><tr><td>a</td></tr>", "<td>a</td>", "</table>", "<tablet>", "<pre><table></table></pre>"):
+            self.assertEqual(mdcontent.fix_pandoc_input(text), text)
+
+
 class ExporterMarkdownTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory(dir=HERE, prefix=".test-")
