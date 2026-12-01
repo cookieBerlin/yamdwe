@@ -179,6 +179,11 @@ class Importer(object):
         """ Template pages are only read from an XML dump (see mediawiki_transclusion); the API export drops templates """
         return []
 
+    def get_title_case(self):
+        """ 'first-letter' (MediaWiki capitalizes the first letter of titles, the default) or 'case-sensitive' """
+        query = { 'action' : 'query', 'meta' : 'siteinfo', 'siprop' : 'general' }
+        return self.mw.call(query)['query']['general'].get("case", "first-letter")
+
     def get_main_pagetitle(self):
         """
         Return the title of the main Mediawiki page

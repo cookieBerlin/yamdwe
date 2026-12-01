@@ -239,6 +239,13 @@ class SiteinfoTest(ImporterTestCase):
         importer.mw.errors.append({"query": {"general": {}}})
         self.assertEqual(importer.get_main_pagetitle(), "Main")
 
+    def test_title_case(self):
+        importer = self.importer()
+        importer.mw.errors.append({"query": {"general": {"case": "case-sensitive"}}})
+        self.assertEqual(importer.get_title_case(), "case-sensitive")
+        importer.mw.errors.append({"query": {"general": {}}})
+        self.assertEqual(importer.get_title_case(), "first-letter")
+
 
 class ApiExportTest(ImporterTestCase):
     """ yamdwe.py with an API URL: pages with all revisions and the current images """

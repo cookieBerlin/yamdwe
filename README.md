@@ -164,6 +164,14 @@ Invisible text direction marks (U+200E, U+200F, U+202A–U+202E, often pasted in
 
 Pages whose name is empty after cleaning (e.g. `!!!`) are skipped with a warning.
 
+Pages whose names differ only in case, umlaut spelling or removed characters (`Über`/`Ueber`, `McxUai`/`Mcxuai`) get the same Dokuwiki id and would overwrite each other. The export resolves this:
+
+* A page that only redirects to its twin is not exported (it would redirect to itself).
+* A page whose title starts with a lowercase letter is not exported, with a warning, if its twin has the capitalized title and the wiki capitalizes the first letter of titles (MediaWiki's default, `case` in the siteinfo): MediaWiki shows the twin for both titles; such pages are left over from old MediaWiki versions.
+* Otherwise the pages are merged, with a warning: one Dokuwiki page with the revisions of all of them, ordered by time, under the title of the page with the newest revision. To keep such pages apart, rename them in MediaWiki before the export.
+
+Revisions in the same second (MediaWiki allows that, merged pages too) get the following seconds, because Dokuwiki identifies revisions by their timestamp.
+
 Links are written with absolute page ids: an id without a namespace gets a leading `:` (`[[:page]]`, `[text](:page)`), because Dokuwiki resolves ids without `:` relative to the namespace of the current page, so a link from `projects:foo` to `[[page]]` would point to `projects:page`.
 
 Names that the terminal cannot show (e.g. `Gyűjtés` with an ISO-8859-1 locale) are printed as escapes like `Gy\u0171jtés` instead of stopping the export.

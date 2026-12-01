@@ -78,6 +78,7 @@ class DumpImporterTest(TempDirTestCase):
             self.assertEqual(importer.get_main_pagetitle(), "Main Page")
             self.assertEqual(importer.get_file_namespaces(), ("File", ["File", "Media"]))
             self.assertEqual(importer.get_all_images(), [])
+            self.assertEqual(importer.get_title_case(), "first-letter")
 
     def test_partial_pages(self):
         importer = mediawiki_dump.DumpImporter(DUMP)
@@ -126,6 +127,7 @@ class DumpImporterTest(TempDirTestCase):
             self.assertEqual(importer.get_all_pages(), [])
             self.assertEqual(importer.get_main_pagetitle(), "Start")
             self.assertEqual(importer.get_namespace_map().localized[6], "File")
+            self.assertEqual(importer.get_title_case(), "first-letter")  # MediaWiki's default
 
 class EndToEndTest(TempDirTestCase):
     """ yamdwe.main() from the XML dump into a temporary Dokuwiki directory """

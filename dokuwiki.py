@@ -124,18 +124,28 @@ class Exporter(object):
         conv_args.link_mappings = dict(link_mappings or {})
         self.pmw2dw_conv = pmw2dw_converter(conv_args)
 
-    def write_pages(self, pages, main_page=None):
+    def write_pages(self, pages, main_page=None, first_letter=True):
         """
         Given 'pages' as a list of mediawiki pages with revisions attached, export them to dokuwiki pages
 
         main_page: title of the Mediawiki main page. It becomes the start page of the target namespace
         (e.g. intern:start), and all links to it are rewritten. None keeps its converted name.
+        first_letter: the wiki capitalizes the first letter of titles (MediaWiki's default, siteinfo 'case'),
+        see resolve_collisions.
         """
         self.page_ids = self._main_page_mapping(pages, main_page)
+        pages, messages = resolve_collisions(pages, self.page_id, self.redirect_words.target, first_letter)
+        for message in messages:
+            print(message)
         self._setup_templates(pages)
         for page in pages:
             self._convert_page(page)
         self._aggregate_changes(self.meta, "_dokuwiki.changes")
+
+    def page_id(self, title):
+        """ The full Dokuwiki id of a MediaWiki title (with the target namespace and the main page mapping), '' if it is empty """
+        cleaned = make_dokuwiki_pagename(title.lstrip(":"))
+        return self.ns_prefix + self.page_ids.get(cleaned, cleaned) if cleaned else ""
 
     def _main_page_mapping(self, pages, main_page):
         if not main_page or not self.start_page:
@@ -160,9 +170,9 @@ class Exporter(object):
         namespace_map = _namespace_map or mediawiki_namespaces.NamespaceMap()
         source = mediawiki_transclusion.TemplateSource(self.template_pages + [p for p in pages if p.get("ns") != mediawiki_transclusion.TEMPLATE_NAMESPACE],
                                                        namespace_map)
-        exported = {p["title"] for p in pages}
+        exported = {title for p in pages for title in [p["title"]] + p.get("merged_titles", [])}
         if self.templates == "templater":
-            self._template_page_titles = {p["title"] for p in pages if namespace_number(p["title"]) == mediawiki_transclusion.TEMPLATE_NAMESPACE}
+            self._template_page_titles = {title for title in exported if namespace_number(title) == mediawiki_transclusion.TEMPLATE_NAMESPACE}
 
         def templater_id(title):
             if title not in exported:
@@ -309,13 +319,19 @@ class Exporter(object):
         for d in pagedir, metadir, atticdir:
             ensure_directory_exists(d)
         prev_size = 0
+        prev_timestamp = None
         self._dropped_templates = collections.Counter()
         self._expanded_templates = collections.Counter()
         for index, revision in enumerate(revisions):
             is_current = (index == len(revisions) - 1)
             is_first = (index == 0)
             timestamp = get_timestamp(revision)
-            content = self._convert_content(page['title'], full_title, revision["*"], timestamp)
+            # Dokuwiki identifies revisions by their timestamp (MediaWiki can have several in one second, merged pages too)
+            if prev_timestamp is not None and timestamp <= prev_timestamp:
+                timestamp = prev_timestamp + 1
+            prev_timestamp = timestamp
+            # revisions of a merged page (see resolve_collisions) are converted with the title they had
+            content = self._convert_content(revision.get("page_title", page["title"]), full_title, revision["*"], timestamp)
             # hidden comments or users have no 'comment' / 'user' key
             comment = revision.get("comment", "").replace("\t", " ").split("\n")[0]
             user = names.clean_user(revision["user"]) if revision.get("user") else ""
@@ -523,6 +539,63 @@ def make_namespace_prefix(namespace):
 # Left-to-right/right-to-left marks and embeddings (U+200E, U+200F, U+202A-U+202E), often pasted in by
 # accident; MediaWiki removes them from titles (MediaWikiTitleCodec::splitTitleString)
 _DIRECTION_MARKS = re.compile("[\u200e\u200f\u202a-\u202e]+")
+
+def _current_text(page):
+    for revision in page.get("revisions", []):  # newest first
+        if "*" in revision and "texthidden" not in revision:
+            return revision["*"]
+    return ""
+
+
+def resolve_collisions(pages, page_id, redirect_target, first_letter=True):
+    """
+    Pages that get the same Dokuwiki id (titles that differ only in case, umlaut spelling or removed
+    characters) would overwrite each other. Returns (pages, messages):
+    - a page whose current revision redirects to its twin is not exported (it would redirect to itself)
+    - with first_letter (the wiki capitalizes the first letter of titles), a page whose title starts with a
+      lowercase letter is not exported if its twin has the capitalized title: MediaWiki shows the twin
+      for both (such pages are left over from old MediaWiki versions)
+    - the remaining pages of one id are merged: one page with the revisions of all of them, ordered by
+      time, under the title of the page with the newest revision (each revision keeps its title in "page_title")
+    page_id(title) -> Dokuwiki id, redirect_target(text) -> redirect target or None
+    """
+    groups = collections.OrderedDict()
+    for page in pages:
+        groups.setdefault(page_id(page["title"]) or id(page), []).append(page)
+    result, messages = [], []
+    namespace_map = _namespace_map or mediawiki_namespaces.NamespaceMap()
+    for key, group in groups.items():
+        if len(group) > 1:
+            redirects = [p for p in group if page_id(redirect_target(_current_text(p)) or "") == key]
+            if len(redirects) < len(group):
+                for p in redirects:
+                    messages.append("Skipping redirect page '%s' to '%s', both have the Dokuwiki id '%s'" % (
+                        p["title"], redirect_target(_current_text(p)).strip(), key))
+                group = [p for p in group if p not in redirects]
+        if len(group) > 1 and first_letter:
+            titles = {p["title"] for p in group}
+            lowercase = []
+            for p in group:
+                number, rest = namespace_map.split(p["title"])
+                prefix = p["title"][:len(p["title"]) - len(rest)]
+                capitalized = prefix + rest[:1].upper() + rest[1:]
+                if rest[:1].islower() and capitalized in titles:
+                    lowercase.append(p)
+                    messages.append("WARNING: Skipping page '%s', MediaWiki shows '%s' for this title (first letter), both have "
+                                    "the Dokuwiki id '%s'" % (p["title"], capitalized, key))
+            group = [p for p in group if p not in lowercase]
+        if len(group) > 1:
+            newest = max(group, key=lambda p: max((r.get("timestamp", "") for r in p["revisions"]), default=""))
+            merged = dict(newest)
+            merged["revisions"] = sorted(({**r, "page_title": p["title"]} for p in group for r in p["revisions"]),
+                                         key=lambda r: r.get("timestamp", ""), reverse=True)
+            merged["merged_titles"] = [p["title"] for p in group if p is not newest]
+            messages.append("WARNING: Pages %s have the same Dokuwiki id '%s', their revisions are merged into one page "
+                            "history under '%s'" % (", ".join("'%s'" % p["title"] for p in group), key, newest["title"]))
+            group = [merged]
+        result.extend(group)
+    return result, messages
+
 
 def make_dokuwiki_pagename(mediawiki_name):
     """

@@ -74,7 +74,7 @@ def main():
         add_export_note(pages, mainpage)
 
     # Export pages to Dokuwiki format; the main page becomes the namespace start page unless --keep_main_page_name
-    exporter.write_pages(pages, None if args.keep_main_page_name else mainpage)
+    exporter.write_pages(pages, None if args.keep_main_page_name else mainpage, importer.get_title_case() == "first-letter")
 
     # Bring over images
     if args.images_dir:

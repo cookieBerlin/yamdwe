@@ -127,6 +127,7 @@ class DumpImporter(object):
             "sitename": _text(element, "sitename", ""),
             "base": _text(element, "base", ""),
             "generator": _text(element, "generator", ""),
+            "case": _text(element, "case", "first-letter") or "first-letter",
             "namespaces": namespaces,
         }
 
@@ -191,6 +192,11 @@ class DumpImporter(object):
         """ The main page title, from the <base> URL of the siteinfo (e.g. .../index.php/Main_Page) """
         self._read()
         return main_page_from_base(self.siteinfo["base"])
+
+    def get_title_case(self):
+        """ 'first-letter' (MediaWiki capitalizes the first letter of titles, the default) or 'case-sensitive' """
+        self._read()
+        return self.siteinfo["case"]
 
     def get_file_namespaces(self):
         """ Same result as mediawiki.Importer.get_file_namespaces(): (file namespace name, list of aliases) """
