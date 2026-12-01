@@ -126,6 +126,8 @@ _EMPTY_HEADING = re.compile(r"^(={1,6})[ \t]+\1[ \t]*$", re.MULTILINE)
 EMPTY_HEADING_TEXT = "…"
 # '{{msgnw:Name}}' shows the source of a template as text (no nested calls, they would be in the source)
 _MSGNW = re.compile(r"\{\{[ \t]*msgnw:[^{}]*\}\}", re.IGNORECASE)
+# the attribute that marks header cells outside of the header row ('!' in a body row) for the AST
+HEADER_CELL_ATTRIBUTE = ("yamdwe", "th")
 # the tags of HTML tables
 _HTML_TABLE_TAG = re.compile(r"<(/?)(table|caption|thead|tbody|tfoot|tr|td|th)\b((?:[^>\"']|\"[^\"]*\"|'[^']*')*?)/?>", re.IGNORECASE)
 
@@ -144,6 +146,8 @@ def fix_pandoc_input(text):
     - '{{msgnw:Name}}' (the template source as text): Pandoc drops it like a template -> kept as text
     - HTML tables ('<table><tr><td>'): Pandoc drops their structure and keeps only the cell texts ->
       written as MediaWiki tables (see html_tables)
+    - header cells ('!') outside of the header row: Pandoc makes them normal cells -> marked with the
+      attribute HEADER_CELL_ATTRIBUTE, the table is written in DokuWiki syntax with '^'
     - '{{...}}' with a name that is no valid title (LaTeX '{{\\x{a}}}'): MediaWiki shows it as text,
       Pandoc drops it like a template -> kept as text
     """
@@ -162,6 +166,7 @@ def fix_pandoc_input(text):
     text = html_tables(text)
     text = _EMPTY_HEADING.sub(lambda m: "%s %s %s" % (m.group(1), EMPTY_HEADING_TEXT, m.group(1)), text)
     text = _move_stray_table_lines(text)
+    text = _mark_header_cells(text)
     return re.sub("\0([0-9]+)\0", lambda m: hidden[int(m.group(1))], text)
 
 
@@ -174,6 +179,61 @@ def _invalid_calls_as_text(text):
             output += [text[pos:start], "<nowiki>", text[start:end], "</nowiki>"]
             pos = end
     return "".join(output) + text[pos:]
+
+
+def _table_line(line, depth):
+    """ The kind of a line of MediaWiki table syntax ('start', 'end', 'row', 'caption', 'cell', 'header'), None for others """
+    stripped = line.lstrip(" \t")
+    if stripped.startswith("{|"):
+        return "start"
+    if not depth:
+        return None
+    for prefix, kind in (("|}", "end"), ("|-", "row"), ("|+", "caption"), ("|", "cell"), ("!", "header")):
+        if stripped.startswith(prefix):
+            return kind
+    return None
+
+
+def _mark_header_cells(text):
+    """ Header cells ('!') outside of the header row get the attribute HEADER_CELL_ATTRIBUTE """
+    lines = text.split("\n")
+    stack = []  # per open table: [row number, [(line index, is header)] of the current row]
+
+    def finish_row(table):
+        row, cells = table
+        if cells and not (row == 0 and all(header for _, header in cells)):
+            for index, header in cells:
+                if header:
+                    lines[index] = _header_cell_line(lines[index])
+        table[0] += 1 if cells else 0
+        table[1] = []
+
+    for index, line in enumerate(lines):
+        kind = _table_line(line, len(stack))
+        if kind == "start":
+            stack.append([0, []])
+        elif kind == "end":
+            finish_row(stack.pop())
+        elif kind == "row":
+            finish_row(stack[-1])
+        elif kind in ("cell", "header"):
+            stack[-1][1].append((index, kind == "header"))
+    return "\n".join(lines)
+
+
+def _header_cell_line(line):
+    """ '! a !! style="x" | b' -> '! yamdwe="th" | a !! style="x" yamdwe="th" | b' """
+    indent, rest = re.match(r"([ \t]*!)(.*)$", line).groups()
+    parts = re.split(r"(!!|\|\|)", rest)
+    attribute = '%s="%s"' % HEADER_CELL_ATTRIBUTE
+    for i in range(0, len(parts), 2):
+        cell = parts[i]
+        bar = re.search(r"(?<!\|)\|(?!\|)", cell)
+        if bar and "[[" not in cell[:bar.start()] and "{{" not in cell[:bar.start()]:
+            parts[i] = " %s %s |%s" % (cell[:bar.start()].strip(), attribute, cell[bar.end():])
+        else:
+            parts[i] = " %s |%s" % (attribute, cell)
+    return indent + "".join(parts)
 
 
 def html_tables(text):
@@ -718,12 +778,19 @@ def _contains_note(blocks):
     return bool(found)
 
 
+def _is_header_cell(cell):
+    """ A header cell outside of the header row, marked by fix_pandoc_input """
+    return list(HEADER_CELL_ATTRIBUTE) in cell[0][2]
+
+
 def _is_simple_table(node, core=False):
     head, body, foot = _rows(node)
     if len(head) != 1 or foot:
         return False
     for row in head + body:
         for cell in row:
+            if _is_header_cell(cell):
+                return False  # GFM tables have no header cells outside of the header row
             rowspan, colspan, blocks = cell[2], cell[3], cell[4]
             if rowspan != 1 or colspan != 1 or len(blocks) > 1:
                 return False
@@ -760,7 +827,7 @@ def _dokuwiki_table(node, core=False):
                 column += 1
                 continue
             rowspan, colspan = cell[2], max(cell[3], 1)
-            marker = "^" if is_head else "|"
+            marker = "^" if is_head or _is_header_cell(cell) else "|"
             line.append("%s %s " % (marker, _dw_blocks(cell[4], core)))
             for extra in range(1, colspan):
                 line.append(marker)  # an empty following cell spans the previous one
@@ -768,8 +835,8 @@ def _dokuwiki_table(node, core=False):
                 for c in range(column, column + colspan):
                     rowspans[c] = rowspan - 1
             column += colspan
-        # the closing separator; after a spanned cell it must follow directly ('| wide ||')
-        closing = "^" if is_head else "|"
+        # the closing separator, the one of the last cell; after a spanned cell it must follow directly ('| wide ||')
+        closing = line[-1][0] if line else "^" if is_head else "|"
         text_line = "".join(line).rstrip()
         lines.append(text_line + closing if line and line[-1] in ("^", "|") else text_line + " " + closing)
     text = "\n".join(lines)

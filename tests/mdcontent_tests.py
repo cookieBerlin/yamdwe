@@ -394,7 +394,7 @@ class PandocInputTest(unittest.TestCase):
     def test_cells_on_the_row_start_line(self):
         # MediaWiki drops them (row attributes), they are kept as the row's cells
         source = "{|\n| a || b || c\n|-||471||PPH||\n|- !! x\n|}"
-        self.assertEqual(mdcontent.fix_pandoc_input(source), "{|\n| a || b || c\n|-\n| 471||PPH||\n|-\n!! x\n|}")
+        self.assertEqual(mdcontent.fix_pandoc_input(source), "{|\n| a || b || c\n|-\n| 471||PPH||\n|-\n! yamdwe=\"th\" |! x\n|}")
         self.assertEqual(convert("{|\n| a || b || c\n|-||471||PPH||\n|}").strip(), "| a | b | c |\n| 471 | PPH | |")
         self.assertEqual(mdcontent.fix_pandoc_input("{|\n|-|x\n|}"), "{|\n|-\n|x\n|}")
 
@@ -478,6 +478,26 @@ class HtmlTableTest(unittest.TestCase):
     def test_unchanged(self):
         # not closed, or table tags outside of a table
         for text in ("<table><tr><td>a</td></tr>", "<td>a</td>", "</table>", "<tablet>", "<pre><table></table></pre>"):
+            self.assertEqual(mdcontent.fix_pandoc_input(text), text)
+
+
+class HeaderCellTest(unittest.TestCase):
+    def test_marked_outside_of_the_header_row(self):
+        text = "{|\n! A !! B\n|-\n! h\n| x\n|-\n| y || z\n|}"
+        self.assertEqual(mdcontent.fix_pandoc_input(text), "{|\n! A !! B\n|-\n! yamdwe=\"th\" | h\n| x\n|-\n| y || z\n|}")
+        self.assertEqual(convert(text).strip(), "^ A ^ B ^\n^ h | x |\n| y | z |")
+
+    def test_attributes_links_and_mixed_first_row(self):
+        text = '{|\n! style="a" | h !! [[x|y]] || {{T|a}}\n| c\n|}'
+        self.assertEqual(mdcontent.fix_pandoc_input(text),
+                         '{|\n! style="a" yamdwe="th" | h !! yamdwe="th" | [[x|y]] || yamdwe="th" | {{T|a}}\n| c\n|}')
+
+    def test_nested_tables(self):
+        text = "{|\n! A\n|-\n|\n{|\n! inner\n|-\n! h2\n|}\n|}"
+        self.assertEqual(mdcontent.fix_pandoc_input(text), "{|\n! A\n|-\n|\n{|\n! inner\n|-\n! yamdwe=\"th\" | h2\n|}\n|}")
+
+    def test_header_row_unchanged(self):
+        for text in ("{|\n! A !! B\n|-\n| x || y\n|}", "{|\n|-\n! A\n! B\n|-\n| x\n|}", "! not a table"):
             self.assertEqual(mdcontent.fix_pandoc_input(text), text)
 
 
