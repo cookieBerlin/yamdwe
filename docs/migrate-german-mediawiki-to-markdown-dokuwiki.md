@@ -45,6 +45,7 @@ Only one archive moves from the source host to the target host. The paths `/var/
 2. Prepare DokuWiki **before** the import, because yamdwe reads the settings from the target's `conf/` directory:
 
    * Install the [pageredirect plugin](https://www.dokuwiki.org/plugin:pageredirect) with the extension manager, for the redirect pages (`#WEITERLEITUNG`). It also redirects guests from `intern:` redirect pages to their targets. They don't see the content, only the target's name; see the note in [Redirects](../README.md#redirects). To avoid this, skip the plugin and add `--redirects link` to the import command.
+   * Install the [templater plugin](https://www.dokuwiki.org/plugin:templater), so that templates (`{{Vorlage:…}}`) stay templates. yamdwe finds it (see [Templates](../README.md#templates)); without it, template calls are written out with the template text.
    * If the wiki has formulas (`<math>`), install the [MathJax plugin](https://www.dokuwiki.org/plugin:mathjax). yamdwe finds it and then writes `$` in normal text so that MathJax does not take it for a formula (see [Math](../README.md#math)).
    * In the configuration manager:
      * Set "Wiki syntax flavor" (`syntax`) to **`md+dw`** (`$conf['syntax'] = 'md+dw';`): Markdown is the page syntax, and DokuWiki syntax still works, which yamdwe uses for complex tables and footnotes. (For the [commonmark plugin](https://github.com/clockoon/dokuwiki-plugin-commonmark) instead, add `--markdown_flavor commonmark` to the import command, see [Markdown output](../README.md#markdown-output).)
@@ -70,16 +71,17 @@ Only one archive moves from the source host to the target host. The paths `/var/
          "{{Hinweis|Bitte beachten}}": "''Hinweis:'' Bitte beachten"
        }
 
-   See [Template replacements](../README.md#template-replacements). During the import, yamdwe warns about every page that still uses a template missing from `templates.json`, because the Markdown output drops it.
+   This is only needed for exceptions: yamdwe turns template calls into templater calls or writes them out with the template text (see [Templates](../README.md#templates)). A replacement in `templates.json` wins. See [Template replacements](../README.md#template-replacements). During the import, yamdwe warns about every page that uses a template without a template page, because the Markdown output drops it.
 
 5. Import:
 
        .venv/bin/python yamdwe.py --format markdown --namespace intern \
-           --dump_namespaces 0,2 --images_dir ~/migration/images/ \
+           --dump_namespaces 0,2,10 --images_dir ~/migration/images/ \
            --template_replacements ~/migration/templates.json --link_mapping Bild=File \
            ~/migration/dump.xml /var/www/dokuwiki
 
-   * `--dump_namespaces 0,2` imports the articles and the user pages: `Benutzer:Alice` becomes `intern:benutzer:alice`.
+   * `--dump_namespaces 0,2,10` imports the articles, the user pages and the templates: `Benutzer:Alice` becomes `intern:benutzer:alice`, `Vorlage:Hinweis` becomes `intern:vorlage:hinweis`.
+   * A template call on its own line (`{{Hinweis|Bitte beachten}}`) becomes `{{template>:intern:vorlage:hinweis|1=Bitte beachten}}`; calls inside a line, a list or a table are written out, because the plugin does not work there (yamdwe warns per page).
    * German link prefixes like `[[Datei:...]]`, `[[Medium:...]]` and `[[Kategorie:...]]` are recognized automatically (see [Wikis in other languages](../README.md#wikis-in-other-languages)). The dump does not contain the alias `Bild` for `Datei`, so `--link_mapping Bild=File` adds it.
    * `Über uns` becomes `intern:über_uns`. DokuWiki stores it URL-encoded as `data/pages/intern/%C3%BCber_uns.txt`; links to it are Markdown links (`[Über uns](intern:über_uns)`, see [Markdown output](../README.md#markdown-output)).
    * The main page (`Hauptseite`) becomes `intern:start`, and links to it are rewritten.
