@@ -28,6 +28,7 @@ Mediawiki install to a Dokuwiki install.
     * [Changes to the imported history](#changes-to-the-imported-history)
     * [Target namespace](#target-namespace)
     * [Main page](#main-page)
+    * [Categories](#categories)
     * [Redirects](#redirects)
     * [Math](#math)
     * [Running the export](#running-the-export)
@@ -129,7 +130,7 @@ Then run yamdwe with the dump file (`.xml`, `.xml.gz` or `.xml.bz2`):
 
     yamdwe.py dump.xml DOKUWIKI_ROOT_PATH
 
-Like the API export, only the main namespace (0) is imported by default; `--dump_namespaces 0,2,4` imports more MediaWiki namespaces. Category pages (the text on them) are in namespace 14: `--dump_namespaces 0,14` imports them as `category:<name>` (localized, e.g. `kategorie:<name>`), and links like `[[:Category:Projects]]` point to them; the category tags on pages are dropped. The main page title is taken from the dump's `<siteinfo><base>` URL. The dump contains no image files, so images are exported with `--images_dir` (see below) or `--partial_images`. Revisions hidden in MediaWiki are handled like with the API (see "Changes to the imported history").
+Like the API export, only the main namespace (0) is imported by default; `--dump_namespaces 0,2,4` imports more MediaWiki namespaces. Category pages (the text on them) are in namespace 14: `--dump_namespaces 0,14` imports them as `category:<name>` (localized, e.g. `kategorie:<name>`), and links like `[[:Category:Projects]]` point to them; for the categories of the pages see [Categories](#categories). The main page title is taken from the dump's `<siteinfo><base>` URL. The dump contains no image files, so images are exported with `--images_dir` (see below) or `--partial_images`. Revisions hidden in MediaWiki are handled like with the API (see "Changes to the imported history").
 
 #### Images from MediaWiki's images/ directory
 
@@ -192,7 +193,7 @@ The markdowku and mdpage plugins are **not supported**: markdowku crashes on cur
 Both flavors:
 
 * Pandoc converts the MediaWiki text, yamdwe rewrites wiki links and images to Dokuwiki ids (`[text](intern:page)`, `![alt](intern:file:logo.png?100)`), cleaned with the same rules as the page names. Page ids without a namespace are written as absolute ids (`:page`), because Dokuwiki resolves ids without `:` relative to the current namespace.
-* `[[Media:...]]` and `[[:File:...]]` become media links (`?linkonly`), categories are dropped, `<references />` is removed (the footnotes are written where they are, see below).
+* `[[Media:...]]` and `[[:File:...]]` become media links (`?linkonly`), categories become tags of the tag plugin or are dropped (see [Categories](#categories)), `<references />` is removed (the footnotes are written where they are, see below).
 * All code blocks are fenced; the code language is mapped to the name Dokuwiki's highlighter (GeSHi) uses where they differ (`c++` → `cpp`, `sh` → `bash`), see `code_languages.py`. `<s>`/`<strike>` become `<del>`, `<sub>`, `<sup>`, `<del>` are kept, other HTML tags are dropped (their text stays), definition lists become a bold term followed by the definition. Dokuwiki's typography (e.g. `->` becomes an arrow) and smileys still apply.
 * Simple tables (one header row, no merged cells, one line of text per cell) become Markdown tables. All other tables (merged cells, no header row, lists or several paragraphs in a cell) are written in Dokuwiki table syntax: `colspan` as empty following cells (`| wide ||`), `rowspan` as `:::`, lists in cells as lines with forced line breaks, the caption as a paragraph above the table. A table with header cells outside of the header row (`! x` after the first row, also row headers) is written in Dokuwiki table syntax with `^` for those cells (Pandoc would make them normal cells).
 * Table syntax that MediaWiki accepts but Pandoc rejects (the revision would fail) is fixed first: dashes after the table start (`{|----`) are removed, and lines between the start of a table or row and its first cell (a heading, a row line without its leading `|`) are moved in front of the table, where MediaWiki shows them. Cells on the row start line (`|-||a||b`), which MediaWiki takes as row attributes and drops, are kept as the row's cells, and a line starting with `||` is read as MediaWiki does (`||a||b` is the cells `a` and `b`, Pandoc would make one cell `|a`). A table that is not closed until the end of the text is closed there, like MediaWiki does.
@@ -286,6 +287,16 @@ By default pages are imported into the root namespace. With `--namespace` all pa
 #### Main page
 
 The MediaWiki main page becomes the start page of the target namespace, e.g. `start` or with `--namespace intern` the page `intern:start`, and all links to it are rewritten. The start page name is read from the Dokuwiki setting `$conf['start']` (default `start`). If another MediaWiki page already gets that name, the main page keeps its converted name and yamdwe prints a warning. `--keep_main_page_name` keeps the converted name in any case.
+
+#### Categories
+
+MediaWiki categories (`[[Category:Projects]]`, localized `[[Kategorie:Projekte]]`) need the Dokuwiki [tag plugin](https://www.dokuwiki.org/plugin:tag) and the [pagelist plugin](https://www.dokuwiki.org/plugin:pagelist) it uses for lists. `--categories`:
+
+* `auto` (default): `tag` if the target has `lib/plugins/tag`, else `drop`.
+* `tag`: the categories of a page become a tag line at its end, `{{tag>intern:kategorie:Projekte intern:kategorie:Über_uns}}`. A tag shows the category name and links to the category page (`intern:kategorie:projekte`, exported with `--dump_namespaces …,14`). For a category without a category page, the tag plugin shows the list of its pages instead. Category pages get the list of their pages at the end, `{{topic>intern:kategorie:projekte&simplelist}}`, like MediaWiki shows it. The sort key (`[[Category:Projects|Key]]`) is dropped.
+* `drop`: categories are dropped.
+
+The tag plugin finds the tags in DokuWiki's search index, so rebuild it after the import (`php bin/indexer.php -c`), otherwise the lists stay empty.
 
 #### Redirects
 

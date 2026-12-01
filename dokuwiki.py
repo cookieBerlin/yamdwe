@@ -17,11 +17,20 @@ import mediawiki_templates
 import mediawiki_transclusion
 from pmw2dw import pmw2dw_args, pmw2dw_converter
 
+# what happens to MediaWiki categories ([[Category:Foo]]): "tag" for the Dokuwiki tag plugin, "drop", or "auto"
+# ("tag" if the target has the plugin)
+CATEGORY_MODES = ("auto", "tag", "drop")
+
+
+def tag_plugin_installed(root, plugin="tag"):
+    """ Is the tag plugin (or the pagelist plugin it needs for topic lists) installed in the Dokuwiki at root? """
+    return os.path.isfile(os.path.join(root, "lib", "plugins", plugin, "plugin.info.txt"))
+
 class Exporter(object):
     def __init__(self, rootpath, template_replacements=None, link_mappings=None, mark_last_revision=False, namespace=None, deaccent=None,
                  output_format="dokuwiki", markdown_marker=False, namespace_map=None, namespace_names="localized",
                  redirects="plugin", redirect_words=(), markdown_flavor="core", mathjax_plugin="auto", templates="auto",
-                 template_pages=()):
+                 template_pages=(), categories="auto"):
         """
         rootpath: root of the Dokuwiki installation
         template_replacements: optional path to a JSON file mapping MediaWiki template strings to replacements
@@ -48,6 +57,10 @@ class Exporter(object):
                    out), "drop", or "auto" ("templater" if the target has the plugin, else "expand")
         template_pages: the template pages of the source wiki with all revisions (mediawiki_dump.DumpImporter.get_template_pages()),
                         needed to write out template calls
+        categories: what happens to the categories of a page (see CATEGORY_MODES): "tag" writes them as tags of the
+                    Dokuwiki tag plugin at the end of the page ('{{tag>intern:kategorie:Foo}}', the tag links to the
+                    category page), and category pages get the list of their pages ('{{topic>...}}', pagelist plugin);
+                    "drop", or "auto" ("tag" if the target has the tag plugin)
         """
         set_namespaces(namespace_map, namespace_names)
         if namespace_map is not None:
@@ -89,6 +102,15 @@ class Exporter(object):
         self.mathjax_plugin = mathjax_plugin == "yes" or (mathjax_plugin == "auto" and mathjax.plugin_installed(rootpath))
         if self.mathjax_plugin:
             print("The target has the MathJax plugin (or --mathjax yes): '$' in text is written as '\\$', so MathJax does not take it for math.")
+        if categories not in CATEGORY_MODES:
+            raise RuntimeError("Unknown --categories value '%s' (supported: %s)" % (categories, ", ".join(CATEGORY_MODES)))
+        self.categories = categories
+        if categories == "auto":
+            self.categories = "tag" if tag_plugin_installed(rootpath) else "drop"
+        if self.categories == "tag":
+            print("Categories become tags of the tag plugin, category pages list their pages.")
+            if not tag_plugin_installed(rootpath, "pagelist"):
+                print("WARNING: The pagelist plugin is not installed in the target; the tag plugin needs it for the page lists of the category pages.")
         if self.templates == "auto":
             self.templates = "templater" if mediawiki_transclusion.plugin_installed(rootpath) else "expand"
         if output_format == "markdown" and self.templates != "drop":
@@ -141,6 +163,13 @@ class Exporter(object):
         for page in pages:
             self._convert_page(page)
         self._aggregate_changes(self.meta, "_dokuwiki.changes")
+
+    def category_tag(self, name):
+        """ The tag plugin tag of a category: 'Über uns' -> 'intern:kategorie:Über_uns' (the tag shows the name and links to the category page) """
+        if not make_dokuwiki_pagename(name):
+            return None
+        namespace = self.page_id("Category:x").rsplit(":", 1)[0]  # 'intern:kategorie'
+        return namespace + ":" + name.strip().replace("/", ":").replace(" ", "_")
 
     def page_id(self, title):
         """ The full Dokuwiki id of a MediaWiki title (with the target namespace and the main page mapping), '' if it is empty """
@@ -397,18 +426,32 @@ class Exporter(object):
                 self._expanded_templates.update(expanded)
                 self._dropped_templates.update(missing)
             content = mdcontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids, flavor=self.markdown_flavor,
-                                                    mathjax_plugin=self.mathjax_plugin)
+                                                    mathjax_plugin=self.mathjax_plugin, category_tag=self._category_tag_function())
             content = re.sub(r"YAMDWETEMPLATE(\d+)X", lambda m: calls[int(m.group(1))], content)
             content = re.sub(r"YAMDWEPARAM(\d+)X", lambda m: params[int(m.group(1))], content, flags=re.IGNORECASE)
             if self.markdown_marker:
                 content = mdcontent.MARKDOWN_MARKER + "\n" + content
-            return content
+            return content + self._topic_list(title, full_title)
         content = self.pmw2dw_conv.pre_process(text, identifier)
         if content:  # mwlib uparser throws error if no content
-            content = wikicontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids, self.mathjax_plugin)
+            content = wikicontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids, self.mathjax_plugin,
+                                                      category_tag=self._category_tag_function())
         else:
             print(f"{title} had no content, skipping!")
-        return self.pmw2dw_conv.post_process(content)
+        return self.pmw2dw_conv.post_process(content) + self._topic_list(title, full_title)
+
+    def _category_tag_function(self):
+        return self.category_tag if self.categories == "tag" else None
+
+    def _topic_list(self, title, full_title):
+        """
+        For a category page with --categories tag: the tag plugin's list of the pages in the category. Only the page
+        names, like MediaWiki shows them ('simplelist'): the pagelist plugin would show the creation date from the
+        page metadata, which is the time of the import for imported pages.
+        """
+        if self.categories != "tag" or namespace_number(title) != mediawiki_namespaces.CATEGORY:
+            return ""
+        return "\n{{topic>%s&simplelist}}\n" % full_title
 
     def _plugin_redirect(self, title, target):
         """

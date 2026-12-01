@@ -78,7 +78,8 @@ def _pandoc(args, text):
     return result.stdout
 
 
-def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, file_namespace="file", flavor="core", mathjax_plugin=False):
+def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, file_namespace="file", flavor="core", mathjax_plugin=False,
+                        category_tag=None):
     """
     Convert a string in MediaWiki content format to Markdown for DokuWiki.
 
@@ -86,6 +87,8 @@ def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, file
     page_ids maps cleaned page names to the names they are exported as (e.g. the main page to "start").
     flavor: "core" (DokuWiki's own Markdown) or "commonmark" (the commonmark plugin), see FLAVORS.
     mathjax_plugin: the target has the MathJax plugin, so '$' in text is written as '\\$' (see mathjax.py)
+    category_tag(name): the tag plugin tag for a category ('Über uns' -> 'intern:kategorie:Über_uns'); the
+    categories of the page are then written as '{{tag>...}}' at its end. None drops them.
     """
     global _escape_dollars
     if flavor not in FLAVORS:
@@ -94,19 +97,31 @@ def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, file
         return ""
     _escape_dollars = mathjax_plugin
     try:
-        return _convert(title, content, namespace_prefix, page_ids, file_namespace, flavor)
+        return _convert(title, content, namespace_prefix, page_ids, file_namespace, flavor, category_tag)
     finally:
         _escape_dollars = False
 
 
-def _convert(title, content, namespace_prefix, page_ids, file_namespace, flavor):
+def _convert(title, content, namespace_prefix, page_ids, file_namespace, flavor, category_tag=None):
     content = mathjax.mark_display_math(rewrite_galleries(fix_pandoc_input(content)))
     ast = json.loads(_pandoc(["-f", "mediawiki", "-t", "json"], content))
     core = flavor == "core"
-    context = {"prefix": namespace_prefix, "page_ids": page_ids or {}, "file_namespace": file_namespace, "title": title, "core": core}
+    context = {"prefix": namespace_prefix, "page_ids": page_ids or {}, "file_namespace": file_namespace, "title": title, "core": core,
+               "categories": []}
     ast = walk(ast, lambda key, value, fmt, meta: _action(key, value, context), "gfm", ast.get("meta", {}))
     ast["blocks"] = _protect_blocks(ast["blocks"], core)
-    return _pandoc(["-f", "json", "-t", "gfm", "--wrap=none"], json.dumps(ast))
+    output = _pandoc(["-f", "json", "-t", "gfm", "--wrap=none"], json.dumps(ast))
+    return output + tag_line(context["categories"], category_tag) if category_tag else output
+
+
+def tag_line(categories, category_tag):
+    """ '{{tag>...}}' for the tag plugin with the tags of the categories (a paragraph at the end of the page), '' without categories """
+    tags = []
+    for name in categories:
+        tag = category_tag(name)
+        if tag and tag not in tags:
+            tags.append(tag)
+    return "\n{{tag>%s}}\n" % " ".join(tags) if tags else ""
 
 
 # Wiki text that MediaWiki accepts, but Pandoc's MediaWiki reader either rejects (the whole revision
@@ -566,7 +581,9 @@ def _action(key, value, context):
             return None  # external link, keep
         prefix, rest = _split_prefix(url.replace("_", " "))
         if prefix == CATEGORY_PREFIX and not url.startswith(":"):
-            return []  # [[Category:Foo]] categorizes the page; DokuWiki has no categories
+            # [[Category:Foo]] categorizes the page: a tag at the end of the page (category_tag) or dropped
+            context["categories"].append(rest.strip())
+            return []
         if prefix in FILE_PREFIXES:
             # [[Media:Plan.pdf]] or [[:File:Logo.png]]: a link to the file, not an embedded image.
             # Without a label Pandoc uses the link target as text; show the file name instead.

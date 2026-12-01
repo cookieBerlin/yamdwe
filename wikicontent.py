@@ -6,7 +6,7 @@ Uses mwlib to parse the Mediawiki markup.
 Copyright (C) 2014 Angus Gratton
 Licensed under New BSD License as described in the file LICENSE.
 """
-import re, code_languages, dokuwiki, mathjax, visitor
+import re, code_languages, dokuwiki, mathjax, mdcontent, visitor
 from mwlib.parser import *
 from mwlib.parser.refine import uparser
 
@@ -41,7 +41,7 @@ def canonicalise_file_namespace(target):
     """
     return re.sub(mw_file_namespace_aliases, dw_file_namespace, target)
 
-def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, mathjax_plugin=False):
+def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, mathjax_plugin=False, category_tag=None):
     """
     Convert a string in Mediawiki content format to a string in
     Dokuwiki content format.
@@ -49,6 +49,8 @@ def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, math
     namespace_prefix (e.g. "intern:") is put in front of all internal page and file links.
     page_ids maps cleaned page names to the names they are exported as (e.g. the main page to "start").
     mathjax_plugin: the target has the MathJax plugin, so '$' in text (not in code) is written as '\\$' (see mathjax.py)
+    category_tag(name): the tag plugin tag for a category; the categories of the page are then written as
+    '{{tag>...}}' at its end (see mdcontent.tag_line). None drops them.
     """
 
     # this is a hack for mwlib discarding the content of <nowiki> tags
@@ -73,7 +75,10 @@ def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, math
     context["page_ids"] = page_ids or {}
     context["mathjax_plugin"] = mathjax_plugin
     context["in_code"] = 0  # inside <code>, <pre>, <tt> or an indented block: '$' stays as it is
+    context["categories"] = []
     result = convert(root, context, False)
+    if category_tag:
+        result = result.rstrip("\n") + "\n" + mdcontent.tag_line(context["categories"], category_tag) if context["categories"] else result
 
     # mwlib doesn't parse NOTOC, so check for it manually
     if re.match(r"^\s*__NOTOC__\s*$", content, re.MULTILINE):
@@ -229,7 +234,8 @@ def convert(link, context, trailing_newline):
 
 @visitor.when(CategoryLink)
 def convert(link, context, trailing_newline):
-    # Category functionality can be implemented with plugin:tag, but not used here
+    # the page's categories become tag plugin tags at its end (convert_pagecontent's category_tag) or are dropped
+    context["categories"].append(link.target.split(":", 1)[1].strip())
     return ""
 
 @visitor.when(NamespaceLink)

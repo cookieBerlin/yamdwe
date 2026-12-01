@@ -56,7 +56,7 @@ def main():
     exporter = dokuwiki.Exporter(args.dokuwiki, args.template_replacements, parse_link_mappings(args.link_mapping), args.mark_last_revision, args.namespace, args.deaccent,
                                 args.format, args.markdown_marker, importer.get_namespace_map(), args.namespace_names,
                                 args.redirects, (args.redirect_words or []) + importer.get_redirect_words(), args.markdown_flavor,
-                                args.mathjax, args.templates, importer.get_template_pages())
+                                args.mathjax, args.templates, importer.get_template_pages(), args.categories)
 
     # Set the wikicontent's definition of File: and Image: prefixes (varies by language settings)
     canonical_file, aliases = importer.get_file_namespaces()
@@ -154,6 +154,7 @@ arguments.add_argument('--images_dir', metavar='DIR', help="Copy images with all
 arguments.add_argument('--partial_images', help="Read this file for the image data instead of getting all_images from the mediawiki")
 arguments.add_argument('--list_templates', metavar='JSON_FILE', help="Do not export: list the templates used in the pages (with the number of pages and revisions) and write every distinct template call to JSON_FILE, as a skeleton for --template_replacements")
 arguments.add_argument('--templates', choices=mediawiki_transclusion.MODES, default="auto", help="Markdown output, XML dump only: what happens to template calls. 'templater': calls on their own line become calls of the Dokuwiki templater plugin and the template pages its templates, calls inside a line, a list or a table are written out with the template text; 'expand': all calls are written out; 'drop': dropped like Pandoc does; 'auto' (default): 'templater' if the target has lib/plugins/templater, else 'expand'. --template_replacements is applied first")
+arguments.add_argument('--categories', choices=dokuwiki.CATEGORY_MODES, default="auto", help="What happens to the categories of a page ([[Category:Foo]]). 'tag': tags of the Dokuwiki tag plugin at the end of the page ({{tag>intern:category:Foo}}, linking to the category page), and category pages list their pages ({{topic>...}}, needs the pagelist plugin); 'drop': dropped; 'auto' (default): 'tag' if the target has lib/plugins/tag, else 'drop'")
 arguments.add_argument('--template_replacements', metavar='JSON_FILE', help="JSON file with one object mapping MediaWiki template strings to their replacements (default: templates are not replaced)")
 arguments.add_argument('--link_mapping', metavar='LOCAL=CANONICAL', action='append', help="Rename an extra localized link prefix to its canonical name before conversion, e.g. the German alias Bild=File (can be given several times). The wiki's own localized file, media and category prefixes are rewritten automatically")
 arguments.add_argument('--add_export_note', action="store_true", help="Add an extra revision by user 'yamdwe' to the main page with a note about the export (default: history is left unchanged)")
