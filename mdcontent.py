@@ -103,6 +103,7 @@ def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, file
 
 
 def _convert(title, content, namespace_prefix, page_ids, file_namespace, flavor, category_tag=None):
+    content, no_toc = remove_notoc(content)
     content = mathjax.mark_display_math(rewrite_galleries(fix_pandoc_input(content)))
     ast = json.loads(_pandoc(["-f", "mediawiki", "-t", "json"], content))
     core = flavor == "core"
@@ -111,7 +112,40 @@ def _convert(title, content, namespace_prefix, page_ids, file_namespace, flavor,
     ast = walk(ast, lambda key, value, fmt, meta: _action(key, value, context), "gfm", ast.get("meta", {}))
     ast["blocks"] = _protect_blocks(ast["blocks"], core)
     output = _pandoc(["-f", "json", "-t", "gfm", "--wrap=none"], json.dumps(ast))
+    if no_toc:
+        # the commonmark plugin reads raw '~~x~~' as strikethrough, its escapes are removed before DokuWiki parses the page
+        output = ("~~NOTOC~~" if core else r"\~\~NOTOC\~\~") + ("\n\n" + output if output.strip() else "\n")
     return output + tag_line(context["categories"], category_tag) if category_tag else output
+
+
+# MediaWiki's magic word that hides the table of contents (any case; English works in every wiki language, German aliases)
+_NOTOC = re.compile(r"__(?:NOTOC|KEIN_?INHALTSVERZEICHNIS)__", re.IGNORECASE)
+
+
+def remove_notoc(text):
+    """
+    Remove '__NOTOC__' (Pandoc drops only the upper case English word and keeps the others as text) outside of
+    nowiki, pre, code and comments. Returns the text and whether the page hides its table of contents.
+    """
+    found = []
+
+    def remove(part):
+        cleaned = _NOTOC.sub("", part)
+        found.append(cleaned != part)
+        return cleaned
+
+    return outside_verbatim(text, remove), any(found)
+
+
+def outside_verbatim(text, function):
+    """ Apply function to the parts of text outside of nowiki, pre, code, math and comments, in which no wiki syntax counts """
+    parts = []
+    position = 0
+    for match in _VERBATIM.finditer(text):
+        parts += [function(text[position:match.start()]), match.group(0)]
+        position = match.end()
+    parts.append(function(text[position:]))
+    return "".join(parts)
 
 
 def tag_line(categories, category_tag):

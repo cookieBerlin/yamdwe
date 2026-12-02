@@ -459,6 +459,20 @@ class MsgnwTest(unittest.TestCase):
             self.assertEqual(mdcontent.fix_pandoc_input(text), text)
 
 
+class NotocTest(unittest.TestCase):
+    def test_removed_and_written_as_dokuwiki_notoc(self):
+        self.assertEqual(mdcontent.remove_notoc("__NOTOC__\na __notoc__ b __KEIN_INHALTSVERZEICHNIS__ __KeinInhaltsverzeichnis__"),
+                         ("\na  b  ", True))
+        self.assertEqual(mdcontent.convert_pagecontent("x", "__NOTOC__\n== A ==\nText"), "~~NOTOC~~\n\n## A\n\nText\n")
+        self.assertEqual(mdcontent.convert_pagecontent("x", "Text __notoc__ more", flavor="commonmark"), "\\~\\~NOTOC\\~\\~\n\nText more\n")
+        self.assertEqual(mdcontent.convert_pagecontent("x", "__NOTOC__"), "~~NOTOC~~\n")
+
+    def test_verbatim_parts_unchanged(self):
+        for text in ("<nowiki>__NOTOC__</nowiki>", "<pre>__NOTOC__</pre>", "<!-- __NOTOC__ -->", "__TOC__"):
+            self.assertEqual(mdcontent.remove_notoc(text), (text, False))
+        self.assertEqual(mdcontent.remove_notoc("<pre>__NOTOC__</pre>__NOTOC__"), ("<pre>__NOTOC__</pre>", True))
+
+
 class HtmlTableTest(unittest.TestCase):
     def test_mediawiki_table(self):
         text = ("Text <TABLE border=1 width=100%><tr><td>\n  '''A'''\n</td><td class=\"x\">B</td></tr>\n"
