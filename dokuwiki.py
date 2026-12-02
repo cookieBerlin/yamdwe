@@ -8,7 +8,7 @@ Licensed under New BSD License as described in the file LICENSE.
 """
 import os, os.path, gzip, re, requests, calendar, collections, time
 from requests.auth import HTTPBasicAuth
-import mathjax, wikicontent, mdcontent
+import mathjax, numberof, wikicontent, mdcontent
 import simplemediawiki
 import names
 import mediawiki_namespaces
@@ -30,7 +30,7 @@ class Exporter(object):
     def __init__(self, rootpath, template_replacements=None, link_mappings=None, mark_last_revision=False, namespace=None, deaccent=None,
                  output_format="dokuwiki", markdown_marker=False, namespace_map=None, namespace_names="localized",
                  redirects="plugin", redirect_words=(), markdown_flavor="core", mathjax_plugin="auto", templates="auto",
-                 template_pages=(), categories="auto"):
+                 template_pages=(), categories="auto", numberof_plugin="auto"):
         """
         rootpath: root of the Dokuwiki installation
         template_replacements: optional path to a JSON file mapping MediaWiki template strings to replacements
@@ -61,6 +61,8 @@ class Exporter(object):
                     Dokuwiki tag plugin at the end of the page ('{{tag>intern:kategorie:Foo}}', the tag links to the
                     category page), and category pages get the list of their pages ('{{topic>...}}', pagelist plugin);
                     "drop", or "auto" ("tag" if the target has the tag plugin)
+        numberof_plugin: does the target have the numberof plugin (see numberof.MODES)? "auto" looks for it in lib/plugins/;
+                         with the plugin, '{{NUMBEROFARTICLES}}' becomes '{{NUMBEROFPAGES>intern}}', without it it is dropped
         """
         set_namespaces(namespace_map, namespace_names)
         if namespace_map is not None:
@@ -107,6 +109,11 @@ class Exporter(object):
         self.categories = categories
         if categories == "auto":
             self.categories = "tag" if tag_plugin_installed(rootpath) else "drop"
+        if numberof_plugin not in numberof.MODES:
+            raise RuntimeError("Unknown --numberof value '%s' (supported: %s)" % (numberof_plugin, ", ".join(numberof.MODES)))
+        self.numberof_plugin = numberof_plugin == "yes" or (numberof_plugin == "auto" and tag_plugin_installed(rootpath, "numberof"))
+        if self.numberof_plugin:
+            print("Count magic words ({{NUMBEROFARTICLES}}) become calls of the numberof plugin.")
         if self.categories == "tag":
             print("Categories become tags of the tag plugin, category pages list their pages.")
             if not tag_plugin_installed(rootpath, "pagelist"):
@@ -410,6 +417,7 @@ class Exporter(object):
             text = mediawiki_redirects.MOVED_TEXT % {"target": target.lstrip(":")}
         if self.output_format == "markdown":
             content = self.pmw2dw_conv.pre_process_markdown(text, identifier)
+            content, counts = numberof.rewrite(content, self.ns_prefix.strip(":") or None, self.numberof_plugin)
             params, calls = [], []
             if self.expander is None:
                 # Pandoc drops templates silently: remember the ones left after --template_replacements
@@ -429,16 +437,18 @@ class Exporter(object):
                                                     mathjax_plugin=self.mathjax_plugin, category_tag=self._category_tag_function())
             content = re.sub(r"YAMDWETEMPLATE(\d+)X", lambda m: calls[int(m.group(1))], content)
             content = re.sub(r"YAMDWEPARAM(\d+)X", lambda m: params[int(m.group(1))], content, flags=re.IGNORECASE)
+            content = numberof.restore(content, counts)
             if self.markdown_marker:
                 content = mdcontent.MARKDOWN_MARKER + "\n" + content
             return content + self._topic_list(title, full_title)
         content = self.pmw2dw_conv.pre_process(text, identifier)
+        content, counts = numberof.rewrite(content, self.ns_prefix.strip(":") or None, self.numberof_plugin)
         if content:  # mwlib uparser throws error if no content
             content = wikicontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids, self.mathjax_plugin,
                                                       category_tag=self._category_tag_function())
         else:
             print(f"{title} had no content, skipping!")
-        return self.pmw2dw_conv.post_process(content) + self._topic_list(title, full_title)
+        return numberof.restore(self.pmw2dw_conv.post_process(content), counts) + self._topic_list(title, full_title)
 
     def _category_tag_function(self):
         return self.category_tag if self.categories == "tag" else None

@@ -31,6 +31,7 @@ Mediawiki install to a Dokuwiki install.
     * [Categories](#categories)
     * [Redirects](#redirects)
     * [Math](#math)
+    * [Page counts](#page-counts)
     * [Running the export](#running-the-export)
   * [Dokuwiki Plugin Features](#dokuwiki-plugin-features)
   * [Exporting users](#exporting-users)
@@ -333,6 +334,14 @@ MathJax typesets everything between two `$` on a page, also in normal text: `cos
 
 So install the plugin **before** the import, or use `--mathjax yes`. Formulas that use MediaWiki-only TeX commands (e.g. `\R`, `\and`) are not known to MathJax; `<chem>` needs MathJax's mhchem extension.
 
+#### Page counts
+
+The count magic words `{{NUMBEROFARTICLES}}`, `{{NUMBEROFPAGES}}` and `{{NUMBEROFFILES}}` (also with `:R`, and the German `{{ARTIKELANZAHL}}`, `{{SEITENANZAHL}}`, `{{DATEIANZAHL}}`) need the Dokuwiki [numberof plugin](https://www.dokuwiki.org/plugin:numberof) (checked with [dryoo/numberof](https://github.com/dryoo/numberof) 2026-11-17). With it, they become `{{NUMBEROFPAGES>intern}}` and `{{NUMBEROFMEDIAS>intern}}`, in all output formats: the number of pages or media files below the target namespace (`--namespace`, the whole wiki without it). The number differs from MediaWiki's: MediaWiki counts only content pages with a link, the plugin counts every page, also user, template, talk and redirect pages. Without the plugin the words are dropped, together with bold or italic quotes around them (`'''{{NUMBEROFARTICLES}}'''` would leave `****`). `--numberof`:
+
+* `auto` (default): if the target has `lib/plugins/numberof`. yamdwe prints a note when it found the plugin.
+* `yes`: always (e.g. if the plugin is installed after the import).
+* `no`: never.
+
 #### Running the export
 
 If installation goes well it should print the names of pages and images as it is exporting, and finally print "Done". This process can be slow, and can load up the Mediawiki server for large wikis.
@@ -351,6 +360,7 @@ Yamdwe supports some features in Mediawiki that aren't supported by a base Dokuw
 
 * `<blockquote>` tags in Mediawiki can use the [blockquote plugin](https://www.dokuwiki.org/plugin:blockquote) in Dokuwiki.
 * `<math>` tags in Mediawiki can use the [MathJax plugin](https://www.dokuwiki.org/plugin:mathjax) in Dokuwiki (see [Math](#math)).
+* `{{NUMBEROFARTICLES}}` can use the [numberof plugin](https://www.dokuwiki.org/plugin:numberof) in Dokuwiki (see [Page counts](#page-counts)).
 
 You only need the plugins for any features that you are using in your Mediawiki and want to keep using as-is.
 
