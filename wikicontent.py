@@ -104,16 +104,20 @@ def convert(node, context, trailing_newline):
 def convert(node, context, trailing_newline):
     return convert_children(node, context) + "\n"
 
+_NOWIKI_PLACEHOLDER = re.compile(r"<__yamdwe_nowiki>([0-9]+)</__yamdwe_nowiki>")
+
+
 @visitor.when(Text)
 def convert(text, context, trailing_newline):
     if text._text is None:
         return ""
-    m = re.match(r"<__yamdwe_nowiki>([0-9]+)</__yamdwe_nowiki>", text._text)
-    if m is not None: # nowiki content!
-        index = int(m.group(1))
-        text = context["nowiki_plaintext"][index] # nowiki_plaintext entry includes <nowiki> tags
-    else:
-        text = text.caption
+    # nowiki content: the placeholders can be anywhere in the text ('a <nowiki>x</nowiki> b'); each
+    # nowiki_plaintext entry includes its <nowiki> tags. A text of only a placeholder and white space
+    # becomes just the nowiki part (the line break after it comes from the paragraph)
+    caption = text.caption
+    if re.fullmatch(_NOWIKI_PLACEHOLDER.pattern + r"\s*", caption):
+        caption = caption.rstrip()
+    text = _NOWIKI_PLACEHOLDER.sub(lambda m: context["nowiki_plaintext"][int(m.group(1))], caption)
     return mathjax.escape_dollars(text) if context.get("mathjax_plugin") and not context.get("in_code") else text
 
 

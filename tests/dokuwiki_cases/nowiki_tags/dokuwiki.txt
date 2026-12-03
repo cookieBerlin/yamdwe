@@ -8,3 +8,7 @@ Dividing paragraph.
 
 ''<nowiki><code></code></nowiki>'' and something not so trivial ''<nowiki>&lt;nowiki&gt;&lt;/nowiki&gt;</nowiki>''
 
+Text before <nowiki>[[inline]]</nowiki> and after, <nowiki>{{two}}</nowiki> in one line.
+
+<nowiki>At the start</nowiki> of a line.
+
