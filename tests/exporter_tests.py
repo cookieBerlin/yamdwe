@@ -265,7 +265,7 @@ class LinkMappingTest(TempDirTestCase):
 
     def test_no_default_mappings(self):
         # the Finnish defaults of the fork must be gone
-        self.assertIn("[[kuva:x.png]]", self.export("[[Kuva:x.png]]"))
+        self.assertIn("[[kuva:x.png|Kuva:x.png]]", self.export("[[Kuva:x.png]]"))
 
     def test_localized_file_link_becomes_image(self):
         self.assertEqual(self.export("[[Datei:x.png]]", link_mappings={"Datei": "File"}).strip(), "{{file:x.png}}")
@@ -340,7 +340,7 @@ class NamespaceTest(TempDirTestCase):
             self.exporter.write_pages([page])
         with open(os.path.join(self.root, "data", "pages", "intern", "projects", "foo.txt"), encoding="utf-8") as f:
             content = f.read()
-        self.assertIn("[[intern:main_page]]", content)
+        self.assertIn("[[intern:main_page|Main Page]]", content)
         self.assertIn("[[intern:other:page#Some_Section|other]]", content)
         self.assertIn("[[#Local]]", content)
         self.assertIn("{{intern:file:logo.png}}", content)
@@ -361,11 +361,11 @@ class NamespaceTest(TempDirTestCase):
         # DokuWiki resolves ids without ':' relative to the namespace of the current page
         import wikicontent
         out = wikicontent.convert_pagecontent("projects:foo", "[[Other Page]] [[#Local]] [[Sub/Page]]").strip()
-        self.assertEqual(out, "[[:other_page]] [[#Local]] [[sub:page]]")
+        self.assertEqual(out, "[[:other_page|Other Page]] [[#Local]] [[sub:page|Sub/Page]]")
 
     def test_no_namespace_unchanged(self):
         import wikicontent
-        self.assertEqual(wikicontent.convert_pagecontent("x", "[[Main Page]]").strip(), "[[:main_page]]")
+        self.assertEqual(wikicontent.convert_pagecontent("x", "[[Main Page]]").strip(), "[[:main_page|Main Page]]")
 
 
 class MainPageTest(TempDirTestCase):
@@ -394,7 +394,7 @@ class MainPageTest(TempDirTestCase):
         self.assertIn("Welcome", self.read(root, "pages", "intern", "start.txt"))
         self.assertFalse(os.path.exists(os.path.join(root, "data", "pages", "intern", "main_page.txt")))
         other = self.read(root, "pages", "intern", "other.txt")
-        self.assertIn("[[intern:start]]", other)
+        self.assertIn("[[intern:start|Main Page]]", other)
         self.assertIn("[[intern:start#News|news]]", other)
         self.assertEqual(self.read(root, "meta", "intern", "start.changes").split("\t")[3], "intern:start")
 

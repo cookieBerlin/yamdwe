@@ -104,9 +104,9 @@ class SpecialNamesExportTest(unittest.TestCase):
     def test_dokuwiki_syntax(self):
         self.export()
         self.assertEqual(self.read("pages", "intern", "start.txt").rstrip("\n"),  # the category link leaves empty lines
-                         "Links: [[intern:中文页面]], [[intern:gyűjtes]], [[intern:start|this page]], "
+                         "Links: [[intern:中文页面]], [[intern:gyűjtes|Gyűjtés]], [[intern:start|this page]], "
                          "[[intern:category:projects|all projects]].")
-        self.assertEqual(self.read("pages", "intern", "category", "projects.txt"), "All our projects. Back to the [[intern:start]].")
+        self.assertEqual(self.read("pages", "intern", "category", "projects.txt"), "All our projects. Back to the [[intern:start|Main Page]].")
 
     def test_terminal_that_cannot_show_all_characters(self):
         # #34: like a terminal with an ISO-8859-1 locale; 'ű' and Chinese are printed as escapes

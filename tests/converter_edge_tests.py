@@ -225,7 +225,7 @@ class WikicontentEdgeTest(unittest.TestCase):
             ("a <big>big</big> b", "a **big** b"),
             ("[[File:A.png|50x20px]]", "{{file:a.png?50x20}}"),
             ("<gallery>\nFile:A.png\nFile:B.png|cap\n</gallery>", "{{file:a.png?160}}{{file:b.png?160|cap}}"),
-            ("[[User:Alice]]", "[[user:alice]]"),
+            ("[[User:Alice]]", "[[user:alice|User:Alice]]"),
             ("text <pre>code</pre> more", "text <code>code</code> more"),
             ("a<br/>b", "a\nb"),
             ("a <hr/> b", "a <hr/> b"),

@@ -231,10 +231,7 @@ def media_title(link):
 def convert(link, context, trailing_newline):
     text = convert_children(link, context).strip(" ")
     pagename = convert_internal_link(link.target, context)
-    if len(text):
-        return u"[[%s|%s]]" % (pagename, text)
-    else:
-        return u"[[%s]]" % pagename
+    return page_link(pagename, text, link.target)
 
 @visitor.when(CategoryLink)
 def convert(link, context, trailing_newline):
@@ -260,9 +257,20 @@ def convert(link, context, trailing_newline):
         return convert_children(link, context)
     text = convert_children(link, context).strip(" ")
     pagename = convert_internal_link(link.target, context)
-    if len(text):
-        return u"[[%s|%s]]" % (pagename, text)
-    return u"[[%s]]" % pagename
+    return page_link(pagename, text, link.target)
+
+
+def page_link(pagename, text, target):
+    """
+    '[[id|text]]'. Without a label MediaWiki shows the link as written ('[[Main Page]]' shows 'Main Page'),
+    Dokuwiki would show the page name of the id without its namespace ('main_page'), so the original target
+    becomes the label if it differs (upstream #45)
+    """
+    if not text:
+        text = target.strip().lstrip(":").strip()
+        if text == pagename.lstrip(":") or ("#" not in pagename and text == pagename.rsplit(":", 1)[-1]):
+            text = ""
+    return u"[[%s|%s]]" % (pagename, text) if text else u"[[%s]]" % pagename
 
 
 @visitor.when(ItemList)

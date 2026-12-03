@@ -1,7 +1,7 @@
 ====== Section A ======
 
 
-this section has a plaintext anchor link. [[#Section_C]]
+this section has a plaintext anchor link. [[#Section_C|#Section C]]
 
 
 ====== Section B ======
@@ -13,27 +13,26 @@ this section has an anchor link formatted as Mediawiki formats them. [[#Section_
 ====== Section C ======
 
 
-this section has a page link with a plaintext anchor component [[:page#Section_C]]
+this section has a page link with a plaintext anchor component [[:page#Section_C|Page#Section C]]
 
 
 ====== Section D & complex Noteworthiness ======
 
 
-this section has a page link with a complex anchor component [[#Section_D_complex_Noteworthiness]]
+this section has a page link with a complex anchor component [[#Section_D_complex_Noteworthiness|#Section D & complex Noteworthiness]]
 
 
 ===== Bork bork =====
 
 
-this subsection has a page link with a mediawiki-formatted anchor component. [[:page#Section_C]]
+this subsection has a page link with a mediawiki-formatted anchor component. [[:page#Section_C|Page#Section_C]]
 
 
 ===== SectionHeaderWithUppercaseLetters E =====
 
-[[#SectionHeaderWithUppercaseLetters_E]]
+[[#SectionHeaderWithUppercaseLetters_E|#SectionHeaderWithUppercaseLetters E]]
 
 
 ===== Section header with - minus =====
 
-[[#Section_header_with_-_minus]]
-
+[[#Section_header_with_-_minus|#Section header with - minus]]

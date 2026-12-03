@@ -295,7 +295,7 @@ class ApiExportTest(ImporterTestCase):
         self.assertEqual(prompt.call_count, 2)
         mw = FakeMediaWiki.instances[-1]
         self.assertEqual((mw.http_password, mw.logins), ("hp", [("w", "wp")]))
-        self.assertIn("[[:zuerich_cafe]]", self.read("pages", "start.txt"))
+        self.assertIn("[[:zuerich_cafe|Zürich Café]]", self.read("pages", "start.txt"))
 
     def test_list_templates(self):
         target = os.path.join(self._tmp.name, "templates.json")

@@ -128,7 +128,7 @@ class ConfigurationTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             dokuwiki.Exporter(self.root).write_pages([page])
         with open(os.path.join(self.root, "data", "pages", "zuerich_cafe.txt"), encoding="utf-8") as f:
-            self.assertIn("[[:weisshorn]]", f.read())
+            self.assertIn("[[:weisshorn|Weißhorn]]", f.read())
         with open(os.path.join(self.root, "data", "meta", "zuerich_cafe.changes"), encoding="utf-8") as f:
             self.assertEqual(f.read().split("\t")[3:5], ["zuerich_cafe", "zoe"])
 
