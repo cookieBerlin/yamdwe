@@ -15,7 +15,8 @@ can do better:
 Writing out a call uses the template text of the time of the revision (the template revision that
 was current then, or the oldest one), with its parameters filled in, '<noinclude>' parts removed and
 '<includeonly>'/'<onlyinclude>' applied, and templates inside it written out too. Parser functions
-({{#if:...}}) and magic words ({{PAGENAME}}) are not evaluated; Pandoc drops them. Calls of templates
+are not evaluated, except '{{#if:test|then|else}}' (when the test has no unfilled parameter) and
+{{PAGENAME}}/{{FULLPAGENAME}} (the page that is converted); Pandoc drops the others. Calls of templates
 without a template page are kept as text (--missing_templates).
 
 Licensed under New BSD License as described in the file LICENSE.
@@ -208,13 +209,15 @@ class Expander(object):
         self.convert_value = convert_value or (lambda text: text)
         self.keep_missing = keep_missing
 
-    def rewrite(self, text, timestamp):
+    def rewrite(self, text, timestamp, title=None):
         """
         Returns (text, templater calls, written out, missing): templater calls is a list of '{{template>...}}'
         lines, each in the text as the placeholder templater_placeholder(i); written out and missing are the
         sets of template names written out and without a page in the dump.
+        title: the MediaWiki title of the page, for {{PAGENAME}} and {{FULLPAGENAME}}; None leaves them (a templater
+        template, where they would name the page that calls it)
         """
-        result = {"calls": [], "expanded": set(), "missing": set()}
+        result = {"calls": [], "expanded": set(), "missing": set(), "title": title}
         text = self._rewrite(text, timestamp, result, 0, self.mode == "templater")
         return text, result["calls"], result["expanded"], result["missing"]
 
@@ -240,6 +243,13 @@ class Expander(object):
         call = text[start:end]
         name, args = split_call(call)
         head = name.lower().split(":", 1)[0].strip()
+        if head == "#if" and depth < MAX_DEPTH:
+            evaluated = self._if(call, timestamp, result, depth)
+            if evaluated is not None:
+                return evaluated
+        if head in ("pagename", "fullpagename") and ":" not in name and not args and result["title"]:
+            title = result["title"]
+            return title if head == "fullpagename" else self.source.namespace_map.split(title)[1]
         if (not name or name.startswith("#") or head in mediawiki_templates.MAGIC_WORDS or call[2:].lstrip().lower().startswith("msgnw:")
                 or mediawiki_templates.invalid_name(name)):
             return call  # parser function, magic word, the template source as text ({{msgnw:...}}), or no valid name
@@ -261,6 +271,19 @@ class Expander(object):
         result["expanded"].add(_normalize(name))
         body = fill_parameters(template_body(self.source.text(title, timestamp)), args)
         return self._rewrite(body, timestamp, result, depth + 1, False)
+
+    def _if(self, call, timestamp, result, depth):
+        """
+        '{{#if: test | then | else }}': 'then' if the test (with its templates written out) is not empty or white
+        space, else 'else' (or nothing), both trimmed like MediaWiki does. None if the test still has a parameter
+        ('{{{x}}}' on a template page, or a templater parameter), which only the call would fill.
+        """
+        parts = _split_top_level(call[2:-2])
+        test = self._rewrite(parts[0].partition(":")[2], timestamp, result, depth + 1, False)
+        if "{{{" in test or _PARAMETER_PLACEHOLDER.search(test):
+            return None
+        branch = (parts + ["", ""])[1 if test.strip() else 2]
+        return self._rewrite(branch.strip(), timestamp, result, depth + 1, False)
 
     def _templater_call(self, title, args):
         page_id = self.templater_id(title)
@@ -323,6 +346,9 @@ def template_page(text):
             break
         body = changed
     return body, params
+
+
+_PARAMETER_PLACEHOLDER = re.compile(r"YAMDWEPARAM[0-9]+X", re.IGNORECASE)
 
 
 def parameter_placeholder(index):

@@ -439,7 +439,8 @@ class Exporter(object):
                 elif namespace_number(title) == mediawiki_transclusion.TEMPLATE_NAMESPACE:
                     content = mediawiki_transclusion.template_view(content)
                 self._current_title = full_title
-                content, calls, expanded, missing = self.expander.rewrite(content, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(timestamp)))
+                content, calls, expanded, missing = self.expander.rewrite(content, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(timestamp)),
+                                                                          None if title in self._template_page_titles else title)
                 self._expanded_templates.update(expanded)
                 self._dropped_templates.update(missing)
             content = mdcontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids, flavor=self.markdown_flavor,

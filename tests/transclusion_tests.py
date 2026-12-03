@@ -112,8 +112,18 @@ class ExpanderTest(unittest.TestCase):
     def test_expand(self):
         text, calls, expanded, missing = self.rewrite("a {{Box|x|name={{Icon}}}} {{Nope}} {{PAGENAME}} {{#if:a|b}} {{msgnw:Icon}} {{\\b{x}}} "
                                                       "<nowiki>{{Icon}}</nowiki><!-- {{Icon}} -->")
-        self.assertEqual(text, "a [x|(*)] {{Nope}} {{PAGENAME}} {{#if:a|b}} {{msgnw:Icon}} {{\\b{x}}} <nowiki>{{Icon}}</nowiki>")
+        self.assertEqual(text, "a [x|(*)] {{Nope}} {{PAGENAME}} b {{msgnw:Icon}} {{\\b{x}}} <nowiki>{{Icon}}</nowiki>")
         self.assertEqual((calls, expanded, missing), ([], {"Box", "Icon"}, {"Nope"}))
+
+    def test_if_and_pagename(self):
+        expander = mt.Expander(source(page("Vorlage:Color", ("2020", "[{{#if:{{{c|}}}|color: {{{c}}};|plain}}|{{{name|{{PAGENAME}}}}}]")),
+                                      page("Vorlage:Space", ("2020", " "))), "expand")
+        text = expander.rewrite("{{Color}} {{Color|c=red|name=x}} {{#if: {{Space}} | yes | no }} {{#if:a| yes }}/{{#if:|yes}}/{{#if:a}} "
+                                "{{PAGENAME}} {{FULLPAGENAME}} {{PAGENAME:X}}", "2021", "Benutzer:Alice/Sub")[0]
+        self.assertEqual(text, "[plain|Alice/Sub] [color: red;|x] no yes// Alice/Sub Benutzer:Alice/Sub {{PAGENAME:X}}")
+        # not evaluated: an unfilled parameter in the test (template page, templater template), no title, nowiki
+        text = "{{#if:{{{x}}}|a|b}} {{#if:YAMDWEPARAM0X|a}} {{PAGENAME}} <nowiki>{{#if:a|b}}</nowiki>"
+        self.assertEqual(expander.rewrite(text, "2021")[0], text)
 
     def test_missing_kept_as_text(self):
         text, _, expanded, missing = self.rewrite("a {{Nope|x}} {{Box|{{Nope}}}} {{PAGENAME}}", keep_missing=True)
