@@ -417,6 +417,7 @@ class Exporter(object):
             text = mediawiki_redirects.MOVED_TEXT % {"target": target.lstrip(":")}
         if self.output_format == "markdown":
             content = self.pmw2dw_conv.pre_process_markdown(text, identifier)
+            content = mdcontent.outside_verbatim(content, (_namespace_map or mediawiki_namespaces.NamespaceMap()).evaluate_ns)
             content, counts = numberof.rewrite(content, self.ns_prefix.strip(":") or None, self.numberof_plugin)
             params, calls = [], []
             if self.expander is None:
@@ -442,6 +443,7 @@ class Exporter(object):
                 content = mdcontent.MARKDOWN_MARKER + "\n" + content
             return content + self._topic_list(title, full_title)
         content = self.pmw2dw_conv.pre_process(text, identifier)
+        content = mdcontent.outside_verbatim(content, (_namespace_map or mediawiki_namespaces.NamespaceMap()).evaluate_ns)
         content, counts = numberof.rewrite(content, self.ns_prefix.strip(":") or None, self.numberof_plugin)
         if content:  # mwlib uparser throws error if no content
             content = wikicontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids, self.mathjax_plugin,

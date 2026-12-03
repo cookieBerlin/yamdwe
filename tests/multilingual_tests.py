@@ -172,6 +172,22 @@ class LocalizedExportTest(unittest.TestCase):
                               link_mappings={"Bild": "File"}).write_pages([page])
         self.assertEqual(self.read("seite.txt"), "![Old.png](file:old.png?20) ![New.png](file:new.png?20)\n")
 
+    def test_ns_parser_function(self):
+        # '[[{{ns:3}}:Alice]]': Pandoc and mwlib dropped the call, the link stayed as text
+        for output_format, text, expected in (
+                ("markdown", "[[{{ns:3}}:Alice|talk]] {{NS:User}} <nowiki>{{ns:2}}</nowiki>",
+                 "[talk](benutzer_diskussion:alice) Benutzer \\{\\{ns\\:2\\}\\}\n"),
+                ("dokuwiki", "[[{{ns:3}}:Alice|talk]] {{NS:User}}\n", "[[benutzer_diskussion:alice|talk]] Benutzer\n")):
+            page = {"title": "Seite", "revisions": [{"timestamp": "2020-01-01T10:00:00Z", "user": "A", "comment": "", "size": 1, "*": text}]}
+            with self.subTest(output_format=output_format), contextlib.redirect_stdout(io.StringIO()):
+                dokuwiki.Exporter(self.root, output_format=output_format, namespace_map=german_map()).write_pages([page])
+                self.assertEqual(self.read("seite.txt"), expected)
+
+    def test_evaluate_ns(self):
+        ns = german_map()
+        self.assertEqual(ns.evaluate_ns("{{ns:3}}|{{ NS : benutzer_diskussion }}|{{nse:3}}|{{ns:0}}|{{ns:-1}}|{{ns:99}}|{{ns:Foo}}|{{ns:2|x}}"),
+                         "Benutzer Diskussion|Benutzer Diskussion|Benutzer_Diskussion||Spezial|{{ns:99}}|{{ns:Foo}}|{{ns:2|x}}")
+
 
 if __name__ == "__main__":
     unittest.main()

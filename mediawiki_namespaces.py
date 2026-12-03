@@ -35,6 +35,8 @@ CATEGORY = 14
 LINK_NAMESPACES = (MEDIA, FILE, CATEGORY)
 
 NAMES_MODES = ("localized", "canonical")
+# the parser functions {{ns:...}} and {{nse:...}} (namespace name of a number or name)
+_NS_CALL = re.compile(r"\{\{[ \t]*(nse?)[ \t]*:([^{}|]*)\}\}", re.IGNORECASE)
 
 
 def _key(name):
@@ -81,6 +83,20 @@ class NamespaceMap(object):
     def number(self, prefix):
         """ Namespace number of a prefix like 'Datei', 'image' or 'Benutzer_Diskussion', None if unknown """
         return self.lookup.get(_key(prefix))
+
+    def evaluate_ns(self, text):
+        """
+        '{{ns:3}}', '{{ns:User talk}}' -> the localized namespace name ('Benutzer Diskussion'), '{{nse:3}}' with '_'
+        for spaces, like MediaWiki. Pandoc drops the calls ('[[{{ns:3}}:Alice]]' stayed as text). Unknown names stay.
+        """
+        def name(match):
+            key = match.group(2).strip()
+            number = int(key) if re.fullmatch(r"-?[0-9]+", key) else self.number(key)
+            if number is None or number not in self.localized:
+                return match.group(0)
+            result = self.localized[number]
+            return result.replace(" ", "_") if match.group(1).lower() == "nse" else result.replace("_", " ")
+        return _NS_CALL.sub(name, text)
 
     def split(self, title):
         """ 'Benutzer:Alice' -> (2, 'Alice'); 'Projects:Foo' (no namespace) -> (0, 'Projects:Foo') """

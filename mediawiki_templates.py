@@ -19,9 +19,10 @@ MAGIC_WORDS = {
     "pagename", "pagenamee", "fullpagename", "fullpagenamee", "basepagename", "subpagename", "namespace",
     "talkpagename", "sitename", "server", "servername", "scriptpath", "currentyear", "currentmonth",
     "currentmonthname", "currentday", "currentdayname", "currenttime", "currenttimestamp", "localyear",
-    "localmonth", "localday", "localtime", "numberofarticles", "numberofpages", "numberofusers", "revisionid",
+    "localmonth", "localday", "localtime", "numberofarticles", "numberofpages", "numberoffiles", "numberofusers",
+    "artikelanzahl", "seitenanzahl", "dateianzahl", "revisionid",
     "revisiontimestamp", "revisionuser", "displaytitle", "defaultsort", "defaultsortkey", "lc", "uc", "lcfirst",
-    "ucfirst", "urlencode", "anchorencode", "fullurl", "localurl", "canonicalurl", "filepath", "ns", "int",
+    "ucfirst", "urlencode", "anchorencode", "fullurl", "localurl", "canonicalurl", "filepath", "ns", "nse", "int",
     "formatnum", "padleft", "padright", "plural", "grammar", "gender", "tag", "!", "=",
 }
 SUBST_PREFIXES = ("subst:", "safesubst:", "msgnw:", "msg:", "raw:")
