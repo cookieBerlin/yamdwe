@@ -105,8 +105,8 @@ class ExpanderTest(unittest.TestCase):
     SOURCE = (page("Vorlage:Box", ("2020", "<noinclude>doc</noinclude>[{{{1}}}|{{{name|none}}}]")),
               page("Vorlage:Icon", ("2020", "(*)")), page("Vorlage:Loop", ("2020", "{{Loop}}")))
 
-    def rewrite(self, text, mode="expand", templater_id=None, convert_value=None):
-        expander = mt.Expander(source(*self.SOURCE), mode, templater_id, convert_value)
+    def rewrite(self, text, mode="expand", templater_id=None, convert_value=None, keep_missing=False):
+        expander = mt.Expander(source(*self.SOURCE), mode, templater_id, convert_value, keep_missing)
         return expander.rewrite(text, "2022")
 
     def test_expand(self):
@@ -114,6 +114,11 @@ class ExpanderTest(unittest.TestCase):
                                                       "<nowiki>{{Icon}}</nowiki><!-- {{Icon}} -->")
         self.assertEqual(text, "a [x|(*)] {{Nope}} {{PAGENAME}} {{#if:a|b}} {{msgnw:Icon}} {{\\b{x}}} <nowiki>{{Icon}}</nowiki>")
         self.assertEqual((calls, expanded, missing), ([], {"Box", "Icon"}, {"Nope"}))
+
+    def test_missing_kept_as_text(self):
+        text, _, expanded, missing = self.rewrite("a {{Nope|x}} {{Box|{{Nope}}}} {{PAGENAME}}", keep_missing=True)
+        self.assertEqual(text, "a <nowiki>{{Nope|x}}</nowiki> [<nowiki>{{Nope}}</nowiki>|none] {{PAGENAME}}")
+        self.assertEqual((expanded, missing), ({"Box"}, {"Nope"}))
 
     def test_templater_on_own_line(self):
         ids = {"Vorlage:Box": ":intern:vorlage:box"}
@@ -184,7 +189,8 @@ class ExporterTest(TempDirTestCase):
         self.assertIn("Target text", start)  # {{:Ziel}}
         self.assertEqual(read("vorlage/box.txt"), "**Box** @1@ by @name|nobody@ (old icon)\n")
         self.assertIn("Template calls on their own line become calls of the templater plugin", out)
-        self.assertIn("have no template page, the Markdown converter drops them (see --list_templates): Nope (1 of 2 revisions)", out)
+        self.assertIn("have no template page, the Markdown converter keeps them as text (see --list_templates): Nope (1 of 2 revisions)", out)
+        self.assertIn("\\{\\{Nope\\|x\\}\\}", start)
         self.assertIn("where the templater plugin does not work; the calls are written out with the template text: "
                       ":Ziel (1 of 2 revisions), Box (1 of 2 revisions), Icon (2 of 2 revisions), icon (1 of 2 revisions)", out)
 
@@ -207,6 +213,13 @@ class ExporterTest(TempDirTestCase):
         self.assertNotIn("where the templater plugin does not work", out)
         # the template page as MediaWiki shows it
         self.assertEqual(read("vorlage/box.txt"), "Documentation of the box. **Box** \\{\\{\\{1\\}\\}\\} by \\{\\{\\{name\\|nobody\\}\\}\\}\n")
+
+    def test_missing_templates_dropped(self):
+        read, out = self.export(missing_templates="drop")
+        self.assertNotIn("Nope", read("start.txt"))
+        self.assertIn("have no template page, the Markdown converter drops them (see --list_templates): Nope (1 of 2 revisions)", out)
+        with self.assertRaises(RuntimeError), contextlib.redirect_stdout(io.StringIO()):
+            dokuwiki.Exporter(os.path.join(self.tmp, "dokuwiki"), output_format="markdown", missing_templates="keep")
 
     def test_drop(self):
         read, out = self.export(templates="drop")

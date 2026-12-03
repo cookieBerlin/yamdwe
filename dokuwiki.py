@@ -30,7 +30,7 @@ class Exporter(object):
     def __init__(self, rootpath, template_replacements=None, link_mappings=None, mark_last_revision=False, namespace=None, deaccent=None,
                  output_format="dokuwiki", markdown_marker=False, namespace_map=None, namespace_names="localized",
                  redirects="plugin", redirect_words=(), markdown_flavor="core", mathjax_plugin="auto", templates="auto",
-                 template_pages=(), categories="auto", numberof_plugin="auto"):
+                 template_pages=(), categories="auto", numberof_plugin="auto", missing_templates="text"):
         """
         rootpath: root of the Dokuwiki installation
         template_replacements: optional path to a JSON file mapping MediaWiki template strings to replacements
@@ -63,6 +63,9 @@ class Exporter(object):
                     "drop", or "auto" ("tag" if the target has the tag plugin)
         numberof_plugin: does the target have the numberof plugin (see numberof.MODES)? "auto" looks for it in lib/plugins/;
                          with the plugin, '{{NUMBEROFARTICLES}}' becomes '{{NUMBEROFPAGES>intern}}', without it it is dropped
+        missing_templates: with "markdown" and template pages, calls of templates without a template page (see
+                           mediawiki_transclusion.MISSING_MODES): "text" keeps the call as text (MediaWiki shows a red
+                           link), "drop" drops it (Pandoc's behavior)
         """
         set_namespaces(namespace_map, namespace_names)
         if namespace_map is not None:
@@ -118,6 +121,9 @@ class Exporter(object):
             print("Categories become tags of the tag plugin, category pages list their pages.")
             if not tag_plugin_installed(rootpath, "pagelist"):
                 print("WARNING: The pagelist plugin is not installed in the target; the tag plugin needs it for the page lists of the category pages.")
+        if missing_templates not in mediawiki_transclusion.MISSING_MODES:
+            raise RuntimeError("Unknown --missing_templates value '%s' (supported: %s)" % (missing_templates, ", ".join(mediawiki_transclusion.MISSING_MODES)))
+        self.missing_templates = missing_templates
         if self.templates == "auto":
             self.templates = "templater" if mediawiki_transclusion.plugin_installed(rootpath) else "expand"
         if output_format == "markdown" and self.templates != "drop":
@@ -216,7 +222,8 @@ class Exporter(object):
             cleaned = make_dokuwiki_pagename(title)
             return ":" + self.ns_prefix + self.page_ids.get(cleaned, cleaned) if cleaned else None
 
-        self.expander = mediawiki_transclusion.Expander(source, self.templates, templater_id, self._template_value)
+        self.expander = mediawiki_transclusion.Expander(source, self.templates, templater_id, self._template_value,
+                                                        keep_missing=self.missing_templates == "text")
 
     def _template_value(self, text):
         """ Markdown of an argument of a templater call, None if it is more than one line """
@@ -396,8 +403,9 @@ class Exporter(object):
                 print("\t".join(fields), file=f)
             prev_size = size
         if self._dropped_templates:
-            print("WARNING: Page '%s' uses templates that are not in --template_replacements%s, the Markdown converter drops them "
-                  "(see --list_templates): %s" % (page['title'], "" if self.expander is None else " and have no template page", ", ".join(
+            print("WARNING: Page '%s' uses templates that are not in --template_replacements%s, the Markdown converter %s "
+                  "(see --list_templates): %s" % (page['title'], "" if self.expander is None else " and have no template page",
+                                                  "keeps them as text" if self.expander is not None and self.expander.keep_missing else "drops them", ", ".join(
                       "%s (%d of %d revisions)" % (name, count, len(revisions)) for name, count in sorted(self._dropped_templates.items()))))
         if self._expanded_templates and self.templates == "templater":
             print("WARNING: Page '%s' calls templates inside a line, a list or a table, where the templater plugin does not work; "

@@ -73,7 +73,7 @@ Only one archive moves from the source host to the target host. The paths `/var/
          "{{Hinweis|Bitte beachten}}": "''Hinweis:'' Bitte beachten"
        }
 
-   This is only needed for exceptions: yamdwe turns template calls into templater calls or writes them out with the template text (see [Templates](../README.md#templates)). A replacement in `templates.json` wins. See [Template replacements](../README.md#template-replacements). During the import, yamdwe warns about every page that uses a template without a template page, because the Markdown output drops it.
+   This is only needed for exceptions: yamdwe turns template calls into templater calls or writes them out with the template text (see [Templates](../README.md#templates)). A replacement in `templates.json` wins. See [Template replacements](../README.md#template-replacements). During the import, yamdwe warns about every page that uses a template without a template page; the Markdown output keeps such a call as text (`{{Name}}`), like MediaWiki shows a red link.
 
 5. Import:
 

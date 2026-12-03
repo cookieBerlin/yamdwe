@@ -15,7 +15,8 @@ can do better:
 Writing out a call uses the template text of the time of the revision (the template revision that
 was current then, or the oldest one), with its parameters filled in, '<noinclude>' parts removed and
 '<includeonly>'/'<onlyinclude>' applied, and templates inside it written out too. Parser functions
-({{#if:...}}) and magic words ({{PAGENAME}}) are not evaluated; Pandoc drops them.
+({{#if:...}}) and magic words ({{PAGENAME}}) are not evaluated; Pandoc drops them. Calls of templates
+without a template page are kept as text (--missing_templates).
 
 Licensed under New BSD License as described in the file LICENSE.
 """
@@ -24,6 +25,9 @@ import bisect, os, re
 import mediawiki_namespaces, mediawiki_templates
 
 MODES = ("auto", "templater", "expand", "drop")
+# --missing_templates: a call of a template without a template page is kept as text (MediaWiki shows a red link
+# 'Vorlage:Name' there, so readers see that something is missing) or dropped (Pandoc's behavior)
+MISSING_MODES = ("text", "drop")
 TEMPLATE_NAMESPACE = 10
 # nesting limit when writing out templates (MediaWiki stops at 40, real templates need a few levels)
 MAX_DEPTH = 20
@@ -190,17 +194,19 @@ def fill_parameters(body, args):
 class Expander(object):
     """ Rewrites the template calls of one revision's MediaWiki text before the Markdown conversion """
 
-    def __init__(self, source, mode, templater_id=None, convert_value=None):
+    def __init__(self, source, mode, templater_id=None, convert_value=None, keep_missing=False):
         """
         source: TemplateSource
         mode: "templater" or "expand" (see MODES)
         templater_id(title): Dokuwiki id of an exported template page for '{{template>...}}', None if the page is not exported
         convert_value(text): Markdown for an argument value of a templater call (one line), None if it cannot be passed
+        keep_missing: keep calls of templates without a template page as text ('<nowiki>{{Name|a}}</nowiki>'), else Pandoc drops them
         """
         self.source = source
         self.mode = mode
         self.templater_id = templater_id or (lambda title: None)
         self.convert_value = convert_value or (lambda text: text)
+        self.keep_missing = keep_missing
 
     def rewrite(self, text, timestamp):
         """
@@ -240,7 +246,7 @@ class Expander(object):
         title = self.source.title(name)
         if title is None:
             result["missing"].add(_normalize(name))
-            return call
+            return "<nowiki>%s</nowiki>" % call if self.keep_missing else call
         if depth >= MAX_DEPTH:
             print("WARNING: Template '%s' is nested more than %d levels deep, it is not written out" % (name, MAX_DEPTH))
             return call
