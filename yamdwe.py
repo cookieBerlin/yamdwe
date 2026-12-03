@@ -12,7 +12,7 @@ Copyright (C) 2014 Angus Gratton
 Licensed under New BSD License as described in the file LICENSE.
 """
 import argparse, sys, getpass, datetime, json
-import mediawiki, mediawiki_dump, mediawiki_images, mediawiki_redirects, mediawiki_templates, mediawiki_transclusion, dokuwiki, mathjax, mdcontent, numberof, wikicontent
+import mediawiki, mediawiki_dump, mediawiki_images, mediawiki_redirects, mediawiki_templates, mediawiki_transclusion, dokuwiki, mathjax, mdcontent, numberof, special_pages, wikicontent
 
 def tolerant_output():
     """
@@ -56,7 +56,8 @@ def main():
     exporter = dokuwiki.Exporter(args.dokuwiki, args.template_replacements, parse_link_mappings(args.link_mapping), args.mark_last_revision, args.namespace, args.deaccent,
                                 args.format, args.markdown_marker, importer.get_namespace_map(), args.namespace_names,
                                 args.redirects, (args.redirect_words or []) + importer.get_redirect_words(), args.markdown_flavor,
-                                args.mathjax, args.templates, importer.get_template_pages(), args.categories, args.numberof, args.missing_templates)
+                                args.mathjax, args.templates, importer.get_template_pages(), args.categories, args.numberof, args.missing_templates,
+                                args.special_pages, special_pages.parse_mappings(args.special_page))
 
     # Set the wikicontent's definition of File: and Image: prefixes (varies by language settings)
     canonical_file, aliases = importer.get_file_namespaces()
@@ -165,6 +166,8 @@ arguments.add_argument('--markdown_flavor', choices=mdcontent.FLAVORS, default="
 arguments.add_argument('--mathjax', choices=mathjax.MODES, default="auto", help="Does the target Dokuwiki have the MathJax plugin (https://www.dokuwiki.org/plugin:mathjax)? 'auto' (default) looks for it in lib/plugins/. Formulas (<math>) are always written for the plugin ($...$, $$...$$); with the plugin, '$' in normal text is written as '\\$', because MathJax would take text between two '$' for a formula")
 arguments.add_argument('--numberof', choices=numberof.MODES, default="auto", help="Does the target Dokuwiki have the numberof plugin (https://www.dokuwiki.org/plugin:numberof)? With it, the count magic words {{NUMBEROFARTICLES}}, {{NUMBEROFPAGES}} and {{NUMBEROFFILES}} show the number of pages or media files below --namespace ({{NUMBEROFPAGES>intern}}); without it they are dropped. 'auto' (default) looks for it in lib/plugins/")
 arguments.add_argument('--missing_templates', choices=mediawiki_transclusion.MISSING_MODES, default="text", help="Markdown output with template pages from an XML dump: what happens to calls of templates that have no template page. 'text' (default): the call is kept as text ({{Name|a}}), where MediaWiki shows a red link; 'drop': dropped")
+arguments.add_argument('--special_pages', choices=special_pages.MODES, default="link", help="Links to MediaWiki special pages ([[Spezial:Letzte Änderungen]]). 'link' (default): links to the DokuWiki counterpart, e.g. [[:intern:start?do=recent|…]] (recent changes of the --namespace), see special_pages.py; special pages without one become their label. 'text': always the label")
+arguments.add_argument('--special_page', metavar='NAME=TARGET', action='append', help="DokuWiki link target for a special page, e.g. Contributions=:intern:start?do=recent, or NAME= to keep it as text (can be given several times)")
 arguments.add_argument('--markdown_marker', action="store_true", help="With --format markdown --markdown_flavor commonmark: start every revision with '<!DOCTYPE markdown>'. Needed if the commonmark plugin's force_commonmark setting is off (default: no marker)")
 arguments.add_argument('--namespace_names', choices=["localized", "canonical"], default="localized", help="How pages in MediaWiki namespaces are named: 'localized' as in the wiki (e.g. 'benutzer:alice', default) or 'canonical' English names ('user:alice'). Links follow the same setting; media always go to the 'file' namespace")
 arguments.add_argument('--keep_main_page_name', action="store_true", help="Keep the converted name of the MediaWiki main page (default: it becomes the start page of the target namespace, e.g. 'intern:start', and links to it are rewritten)")

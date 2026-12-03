@@ -53,6 +53,8 @@ Only one archive moves from the source host to the target host. The paths `/var/
      * Set "Wiki syntax flavor" (`syntax`) to **`md+dw`** (`$conf['syntax'] = 'md+dw';`): Markdown is the page syntax, and DokuWiki syntax still works, which yamdwe uses for complex tables and footnotes. (For the [commonmark plugin](https://github.com/clockoon/dokuwiki-plugin-commonmark) instead, add `--markdown_flavor commonmark` to the import command, see [Markdown output](../README.md#markdown-output).)
      * Set "How to clean pagenames" (`deaccent`) to **off** (`$conf['deaccent'] = 0;` in `conf/local.php`) to keep umlauts in page names. Changing it after the import breaks the links, because DokuWiki then looks for the pages under other names. See [Page names](../README.md#page-names).
      * Note the name of the start page (`start`, default `start`).
+     * Set "Use sneaky index" (`sneaky_index`) to **on** (`$conf['sneaky_index'] = 1;`): otherwise guests see the names of the namespaces under `intern:` in the index (`?do=index`).
+     * Links to the MediaWiki watchlist (`[[Spezial:Beobachtungsliste]]`) go to DokuWiki's subscriptions (`?do=subscribe`), which need "Enable subscription support" (`subscribers`) **on** (`$conf['subscribers'] = 1;`, and working e-mail). See [Special pages](../README.md#special-pages).
    * Add these rules to `conf/acl.auth.php` (in addition to your other rules), so that only the group `member` can read and write `intern:`:
 
          intern:*   @ALL      0

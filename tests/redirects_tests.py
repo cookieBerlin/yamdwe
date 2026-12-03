@@ -109,7 +109,7 @@ class RedirectExportTest(unittest.TestCase):
         self.assertEqual(self.page("startseite"), "#redirect intern:start\n")  # the main page became intern:start
         # the plugin cannot redirect to files and special pages: written as a link
         self.assertEqual(self.page("logo"), "This page has moved to ![Datei:Logo.png](intern:file:logo.png?linkonly).\n")
-        self.assertEqual(self.page("aenderungen"), "This page has moved to Spezial:Letzte Änderungen.\n")
+        self.assertEqual(self.page("aenderungen"), "This page has moved to [[:intern:start?do=recent|Spezial:Letzte Änderungen]].\n")
         self.assertIn("WARNING: Redirect of page 'Logo' to 'Datei:Logo.png' is written as a link", out)
         # not redirects
         self.assertTrue(self.page("start").startswith("1.  A numbered list\n2.  is not a redirect\n"))

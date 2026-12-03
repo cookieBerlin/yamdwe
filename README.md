@@ -32,6 +32,7 @@ Mediawiki install to a Dokuwiki install.
     * [Redirects](#redirects)
     * [Math](#math)
     * [Page counts](#page-counts)
+    * [Special pages](#special-pages)
     * [Running the export](#running-the-export)
   * [Dokuwiki Plugin Features](#dokuwiki-plugin-features)
   * [Exporting users](#exporting-users)
@@ -260,7 +261,7 @@ yamdwe reads the namespace names of the source wiki (from the API including alia
 
 * Localized file, media and category prefixes (e.g. German `[[Datei:Logo.png]]`, French `[[Catégorie:Test]]`) are rewritten to the canonical English prefixes before conversion, so they are converted as images, media links and categories. Names are case-insensitive, and spaces and underscores are the same.
 * Pages in MediaWiki namespaces (with `--dump_namespaces`, e.g. `User:Alice` / German `Benutzer:Alice`) keep the wiki's localized namespace name (`benutzer:alice`) by default. `--namespace_names canonical` uses the English names instead (`user:alice`). Links to these pages follow the same setting. Media always go to the `file` namespace.
-* Links to special pages (`Special:`, localized e.g. `Spezial:`) are kept as plain text.
+* Links to special pages (`Special:`, localized e.g. `Spezial:`) become links to their DokuWiki counterparts, see [Special pages](#special-pages).
 
 An XML dump contains the localized namespace names but not their aliases (e.g. German `Bild` for `Datei`). Add such aliases with `--link_mapping LOCAL=CANONICAL` (can be given several times):
 
@@ -306,7 +307,7 @@ MediaWiki redirect pages (`#REDIRECT [[Target]]`) are written for the Dokuwiki [
 * Dokuwiki syntax: `~~REDIRECT>intern:target~~`
 * Markdown: `#redirect intern:target` (the plugin's other form, because `~~...~~` is strikethrough in Markdown; checked with both Markdown flavors)
 
-The target id is absolute (the plugin resolves ids without `:` relative to the current namespace), with the `--namespace` prefix and the main page mapping like links. An anchor (`[[Target#Section]]`) is lowercased like Dokuwiki's heading ids. The plugin only redirects to pages: redirects to files and special pages are written as a link instead, with a warning.
+The target id is absolute (the plugin resolves ids without `:` relative to the current namespace), with the `--namespace` prefix and the main page mapping like links. An anchor (`[[Target#Section]]`) is lowercased like Dokuwiki's heading ids. The plugin only redirects to pages: redirects to files and special pages are written as a link instead (to the DokuWiki counterpart of a special page, see [Special pages](#special-pages)), with a warning.
 
 `--redirects` chooses how redirects are written:
 
@@ -341,6 +342,25 @@ The count magic words `{{NUMBEROFARTICLES}}`, `{{NUMBEROFPAGES}}` and `{{NUMBERO
 * `auto` (default): if the target has `lib/plugins/numberof`. yamdwe prints a note when it found the plugin.
 * `yes`: always (e.g. if the plugin is installed after the import).
 * `no`: never.
+
+#### Special pages
+
+DokuWiki has no special pages, but actions on a page, and internal links take URL parameters. Links to MediaWiki special pages (`[[Spezial:Letzte Änderungen|changes]]`, also the old English names like `Recentchanges` that work in every language) become links to the DokuWiki counterpart in both output formats, always written in DokuWiki syntax: `[[:intern:start?do=recent|changes]]`. Recent changes and the index are shown for the namespace of the page they are called on, so with `--namespace intern` only for `intern:`.
+
+| MediaWiki (English / German) | DokuWiki |
+| --- | --- |
+| Recentchanges / Letzte Änderungen | `:intern:start?do=recent` |
+| Allpages, Prefixindex / Alle Seiten, Präfixindex | `:intern:start?do=index` |
+| Watchlist / Beobachtungsliste | `:intern:start?do=subscribe` (subscriptions, needs `$conf['subscribers'] = 1`) |
+| Search/term / Suche/term | `:intern:start?do=search&q=term` |
+| Upload, Listfiles, Newimages / Hochladen, Dateien, Neue Dateien | `:intern:start?do=media&ns=intern:file` |
+| Whatlinkshere/Page / Linkliste/Page | `:intern:page?do=backlink` |
+| Userlogin, Userlogout, CreateAccount, Preferences / Anmelden, Abmelden, Benutzerkonto anlegen, Einstellungen | `?do=login`, `?do=logout`, `?do=register`, `?do=profile` on `:intern:start` |
+| Categories / Kategorien | `:intern:start?do=index&idx=intern:kategorie` |
+
+Special pages without a counterpart (Contributions, Randompage, Statistics, Export, Listusers, Wantedpages ...) become their label as plain text, with a warning. `--special_page NAME=TARGET` (can be given several times) adds a target or changes one, e.g. `--special_page Contributions=:intern:start?do=recent`; `--special_page Export=` keeps a name as text. `--special_pages text` keeps all special page links as text.
+
+Guests can open the index of `intern:` (`?do=index`) and see the names of its sub-namespaces (not of the pages), with or without these links; DokuWiki's `$conf['sneaky_index'] = 1` hides namespaces they cannot read.
 
 #### Running the export
 

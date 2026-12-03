@@ -79,7 +79,7 @@ def _pandoc(args, text):
 
 
 def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, file_namespace="file", flavor="core", mathjax_plugin=False,
-                        category_tag=None):
+                        category_tag=None, special_target=None):
     """
     Convert a string in MediaWiki content format to Markdown for DokuWiki.
 
@@ -89,6 +89,8 @@ def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, file
     mathjax_plugin: the target has the MathJax plugin, so '$' in text is written as '\\$' (see mathjax.py)
     category_tag(name): the tag plugin tag for a category ('Über uns' -> 'intern:kategorie:Über_uns'); the
     categories of the page are then written as '{{tag>...}}' at its end. None drops them.
+    special_target(name): DokuWiki link target for a special page ('Letzte_Änderungen' -> 'intern:start?do=recent',
+    see special_pages.py), None if it has none; links to special pages without a target become their label.
     """
     global _escape_dollars
     if flavor not in FLAVORS:
@@ -97,18 +99,18 @@ def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, file
         return ""
     _escape_dollars = mathjax_plugin
     try:
-        return _convert(title, content, namespace_prefix, page_ids, file_namespace, flavor, category_tag)
+        return _convert(title, content, namespace_prefix, page_ids, file_namespace, flavor, category_tag, special_target)
     finally:
         _escape_dollars = False
 
 
-def _convert(title, content, namespace_prefix, page_ids, file_namespace, flavor, category_tag=None):
+def _convert(title, content, namespace_prefix, page_ids, file_namespace, flavor, category_tag=None, special_target=None):
     content, no_toc = remove_notoc(content)
     content = mathjax.mark_display_math(rewrite_galleries(fix_pandoc_input(content)))
     ast = json.loads(_pandoc(["-f", "mediawiki", "-t", "json"], content))
     core = flavor == "core"
     context = {"prefix": namespace_prefix, "page_ids": page_ids or {}, "file_namespace": file_namespace, "title": title, "core": core,
-               "categories": []}
+               "categories": [], "special_target": special_target}
     ast = walk(ast, lambda key, value, fmt, meta: _action(key, value, context), "gfm", ast.get("meta", {}))
     ast["blocks"] = _protect_blocks(ast["blocks"], core)
     output = _pandoc(["-f", "json", "-t", "gfm", "--wrap=none"], json.dumps(ast))
@@ -624,9 +626,15 @@ def _action(key, value, context):
             label = inlines if inlines and _text(inlines) != url.replace("_", " ") else [Str(rest)]
             return _image(label, media_id(rest, context) + "?linkonly", context["core"])
         if dokuwiki.namespace_number(url.replace("_", " ")) == SPECIAL_NAMESPACE:
-            # special pages do not exist in DokuWiki: keep the label as plain text
-            print("WARNING: Ignoring link to special page " + url.replace("_", " ").lstrip(":"))
-            return inlines
+            # special pages do not exist in DokuWiki: a link to the DokuWiki counterpart ('?do=recent'), always in
+            # DokuWiki syntax (a Markdown link target would need '?', '&' and '=' escaped), or the label as plain text
+            name = url.replace("_", " ").lstrip(":").split(":", 1)[1]
+            target = context["special_target"](name) if context["special_target"] else None
+            if target is None:
+                print("WARNING: Ignoring link to special page " + url.replace("_", " ").lstrip(":"))
+                return inlines
+            title = _dw_title(inlines) or url.replace("_", " ").lstrip(":")
+            return RawInline("markdown", "[[%s|%s]]" % (target, title))
         return _link(inlines, page_link(url, context), context["core"])
     if key == "Image":
         attr, inlines, (url, title) = value

@@ -41,7 +41,7 @@ def canonicalise_file_namespace(target):
     """
     return re.sub(mw_file_namespace_aliases, dw_file_namespace, target)
 
-def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, mathjax_plugin=False, category_tag=None):
+def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, mathjax_plugin=False, category_tag=None, special_target=None):
     """
     Convert a string in Mediawiki content format to a string in
     Dokuwiki content format.
@@ -51,6 +51,7 @@ def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, math
     mathjax_plugin: the target has the MathJax plugin, so '$' in text (not in code) is written as '\\$' (see mathjax.py)
     category_tag(name): the tag plugin tag for a category; the categories of the page are then written as
     '{{tag>...}}' at its end (see mdcontent.tag_line). None drops them.
+    special_target(name): DokuWiki link target for a special page (see special_pages.py), None if it has none
     """
 
     # this is a hack for mwlib discarding the content of <nowiki> tags
@@ -76,6 +77,7 @@ def convert_pagecontent(title, content, namespace_prefix="", page_ids=None, math
     context["mathjax_plugin"] = mathjax_plugin
     context["in_code"] = 0  # inside <code>, <pre>, <tt> or an indented block: '$' stays as it is
     context["categories"] = []
+    context["special_target"] = special_target
     result = convert(root, context, False)
     if category_tag:
         result = result.rstrip("\n") + "\n" + mdcontent.tag_line(context["categories"], category_tag) if context["categories"] else result
@@ -253,8 +255,14 @@ def convert(link, context, trailing_newline):
     # links into other namespaces ([[User:Alice]], localized [[Benutzer:Alice]]) are page links,
     # except special pages, which do not exist in Dokuwiki
     if dokuwiki.namespace_number(link.target) == -1:
-        print("WARNING: Ignoring link to special page " + link.target)
-        return convert_children(link, context)
+        # the DokuWiki counterpart ('intern:start?do=recent', see special_pages.py) or the label as plain text
+        special_target = context.get("special_target")
+        target = special_target(link.target.lstrip(":").split(":", 1)[1]) if special_target else None
+        label = convert_children(link, context).strip(" ") or link.target.strip().lstrip(":")  # MediaWiki shows the link as written
+        if target is None:
+            print("WARNING: Ignoring link to special page " + link.target)
+            return label
+        return u"[[%s|%s]]" % (target, label)
     text = convert_children(link, context).strip(" ")
     pagename = convert_internal_link(link.target, context)
     return page_link(pagename, text, link.target)

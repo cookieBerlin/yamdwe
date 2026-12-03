@@ -8,7 +8,7 @@ Licensed under New BSD License as described in the file LICENSE.
 """
 import os, os.path, gzip, re, requests, calendar, collections, time
 from requests.auth import HTTPBasicAuth
-import mathjax, numberof, wikicontent, mdcontent
+import mathjax, numberof, special_pages, wikicontent, mdcontent
 import simplemediawiki
 import names
 import mediawiki_namespaces
@@ -30,7 +30,8 @@ class Exporter(object):
     def __init__(self, rootpath, template_replacements=None, link_mappings=None, mark_last_revision=False, namespace=None, deaccent=None,
                  output_format="dokuwiki", markdown_marker=False, namespace_map=None, namespace_names="localized",
                  redirects="plugin", redirect_words=(), markdown_flavor="core", mathjax_plugin="auto", templates="auto",
-                 template_pages=(), categories="auto", numberof_plugin="auto", missing_templates="text"):
+                 template_pages=(), categories="auto", numberof_plugin="auto", missing_templates="text",
+                 special_pages_mode="link", special_page_mappings=None):
         """
         rootpath: root of the Dokuwiki installation
         template_replacements: optional path to a JSON file mapping MediaWiki template strings to replacements
@@ -66,6 +67,9 @@ class Exporter(object):
         missing_templates: with "markdown" and template pages, calls of templates without a template page (see
                            mediawiki_transclusion.MISSING_MODES): "text" keeps the call as text (MediaWiki shows a red
                            link), "drop" drops it (Pandoc's behavior)
+        special_pages_mode: links to special pages (see special_pages.MODES): "link" to their DokuWiki counterparts
+                            ('intern:start?do=recent'), "text" keeps only the label
+        special_page_mappings: {special page name: DokuWiki target} in addition to (or instead of) special_pages.ACTIONS
         """
         set_namespaces(namespace_map, namespace_names)
         if namespace_map is not None:
@@ -124,6 +128,10 @@ class Exporter(object):
         if missing_templates not in mediawiki_transclusion.MISSING_MODES:
             raise RuntimeError("Unknown --missing_templates value '%s' (supported: %s)" % (missing_templates, ", ".join(mediawiki_transclusion.MISSING_MODES)))
         self.missing_templates = missing_templates
+        if special_pages_mode not in special_pages.MODES:
+            raise RuntimeError("Unknown --special_pages value '%s' (supported: %s)" % (special_pages_mode, ", ".join(special_pages.MODES)))
+        self.special_pages_mode = special_pages_mode
+        self.special_page_mappings = special_page_mappings or {}
         if self.templates == "auto":
             self.templates = "templater" if mediawiki_transclusion.plugin_installed(rootpath) else "expand"
         if output_format == "markdown" and self.templates != "drop":
@@ -183,6 +191,15 @@ class Exporter(object):
             return None
         namespace = self.page_id("Category:x").rsplit(":", 1)[0]  # 'intern:kategorie'
         return namespace + ":" + name.strip().replace("/", ":").replace(" ", "_")
+
+    def special_target(self, name):
+        """ DokuWiki link target of a special page link ('Recentchanges' -> ':intern:start?do=recent'), None without one """
+        if self.special_pages_mode != "link":
+            return None
+        start = ":" + self.ns_prefix + self.start_page
+        categories = self.page_id("Category:x").rsplit(":", 1)[0]
+        return special_pages.SpecialPages(start, self.ns_prefix + "file", categories, lambda title: ":" + self.page_id(title),
+                                          self.special_page_mappings).target(name)
 
     def page_id(self, title):
         """ The full Dokuwiki id of a MediaWiki title (with the target namespace and the main page mapping), '' if it is empty """
@@ -444,7 +461,8 @@ class Exporter(object):
                 self._expanded_templates.update(expanded)
                 self._dropped_templates.update(missing)
             content = mdcontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids, flavor=self.markdown_flavor,
-                                                    mathjax_plugin=self.mathjax_plugin, category_tag=self._category_tag_function())
+                                                    mathjax_plugin=self.mathjax_plugin, category_tag=self._category_tag_function(),
+                                                    special_target=self.special_target)
             content = re.sub(r"YAMDWETEMPLATE(\d+)X", lambda m: calls[int(m.group(1))], content)
             content = re.sub(r"YAMDWEPARAM(\d+)X", lambda m: params[int(m.group(1))], content, flags=re.IGNORECASE)
             content = numberof.restore(content, counts)
@@ -456,7 +474,7 @@ class Exporter(object):
         content, counts = numberof.rewrite(content, self.ns_prefix.strip(":") or None, self.numberof_plugin)
         if content:  # mwlib uparser throws error if no content
             content = wikicontent.convert_pagecontent(full_title, content, self.ns_prefix, self.page_ids, self.mathjax_plugin,
-                                                      category_tag=self._category_tag_function())
+                                                      category_tag=self._category_tag_function(), special_target=self.special_target)
         else:
             print(f"{title} had no content, skipping!")
         return numberof.restore(self.pmw2dw_conv.post_process(content), counts) + self._topic_list(title, full_title)
